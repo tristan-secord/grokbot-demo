@@ -1,0 +1,9 @@
+# Projects
+
+Changing state. Bot files do not name these rows. The lead EM registers a project with a pull request before planning. Consulted EMs answer for their own service. They do not take the lead unless this table changes.
+
+| Project | Lead EM | Consulted EMs | Status | Plan link |
+| --- | --- | --- | --- | --- |
+| Position Alerts | Alerts EM | Portfolio EM, Market Data EM | planning | — |
+
+Status is `planning` until the plan is approved, `in progress` once tickets are dispatched, and `done` when every ticket is merged and QA has posted `tested - pass`. Plan link is `—` until `grokbot/plans/<project>.md` exists, then the path to that file.

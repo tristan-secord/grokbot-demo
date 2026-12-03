@@ -157,6 +157,10 @@ test/                   unit tests, invariant checks, and the boundary check
 
 Each service README names its owner and its public exports. A service may import another service only from that service's `index.ts`. Apps follow the same rule. The ledger in `services/portfolio/averageCost.ts` is internal.
 
+## Grok Bot
+
+Bot definitions and skills live in `grokbot/bots/` and `grokbot/skills/`. That repo copy is the source of truth. A sync routine overwrites live bot descriptions and skills from it on every merge to `main`, and a nightly drift check restores the repo version. Current projects live in `grokbot/projects.md` and `grokbot/plans/`. Coding agents follow `AGENTS.md`. The pull request template is `.github/pull_request_template.md`.
+
 ## Outside this version
 
 Cash balances, deposits, dividends, splits, multiple currencies, tax lots other than average cost, broker imports, notifications, and live market data are not implemented. Portfolio value is mark-to-market value of open equity positions only.
