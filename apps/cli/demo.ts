@@ -1,11 +1,9 @@
-import { FixtureNewsProvider } from "../providers/fixture/newsProvider.js";
-import { FixturePriceProvider } from "../providers/fixture/priceProvider.js";
-import { DEMO_AS_OF, loadDemoBook } from "../providers/fixture/data.js";
+import { FixtureNewsProvider, FixturePriceProvider } from "../../services/market-data/index.js";
+import { DEMO_AS_OF, loadDemoBook, type PortfolioSnapshot } from "../../services/portfolio/index.js";
 import type { DailyDigest } from "./service.js";
 import { buildDailyDigest, buildSnapshot } from "./service.js";
-import type { PortfolioSnapshot } from "../domain/types.js";
-import type { DigestSummarizer } from "../signals/summarizer.js";
-import type { ThresholdInput } from "../signals/types.js";
+import type { DigestSummarizer } from "./signals/summarizer.js";
+import type { ThresholdInput } from "./signals/types.js";
 
 export async function loadDemoSnapshot(asOf: string = DEMO_AS_OF): Promise<PortfolioSnapshot> {
   const book = loadDemoBook();

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ValidationError } from "../src/domain/errors.js";
-import { computePortfolio } from "../src/domain/portfolio.js";
-import { generateSignals, resolveThresholds } from "../src/signals/rules.js";
+import { computePortfolio, ValidationError } from "../services/portfolio/index.js";
+import { generateSignals, resolveThresholds } from "../apps/cli/signals/rules.js";
 import { account, quote, trade } from "./helpers.js";
 
 const asOf = "2026-12-01";

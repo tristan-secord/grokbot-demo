@@ -1,4 +1,4 @@
-import type { Quote } from "../domain/types.js";
+import type { Quote } from "../portfolio/index.js";
 
 export interface PriceBar {
   /** YYYY-MM-DD. */

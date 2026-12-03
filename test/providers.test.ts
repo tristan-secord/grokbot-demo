@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { loadDemoBook } from "../src/providers/fixture/data.js";
-import { FixtureNewsProvider, selectNews } from "../src/providers/fixture/newsProvider.js";
-import { FixturePriceProvider } from "../src/providers/fixture/priceProvider.js";
-import type { NewsItem } from "../src/providers/types.js";
+import { loadDemoBook } from "../services/portfolio/index.js";
+import {
+  FixtureNewsProvider,
+  FixturePriceProvider,
+  selectNews,
+  type NewsItem,
+} from "../services/market-data/index.js";
 
 describe("fixture providers", () => {
   it("returns the latest close on or before the requested date", async () => {

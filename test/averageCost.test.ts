@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { D } from "../src/domain/decimal.js";
-import { InsufficientSharesError, ValidationError } from "../src/domain/errors.js";
-import { computePortfolio } from "../src/domain/portfolio.js";
+import { computePortfolio, D, InsufficientSharesError, ValidationError } from "../services/portfolio/index.js";
 import { account, expectDec, quote, trade } from "./helpers.js";
 
 const asOf = "2026-12-01";

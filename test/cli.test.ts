@@ -3,7 +3,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parseCliArgs, run } from "../src/cli.js";
+import { parseCliArgs, run } from "../apps/cli/cli.js";
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -55,7 +55,7 @@ describe("CLI", () => {
 
   it("runs from the package entry", async () => {
     const binary = path.join(root, "node_modules", ".bin", "tsx");
-    const { stdout } = await execFileAsync(binary, ["src/cli.ts", "positions"], { cwd: root });
+    const { stdout } = await execFileAsync(binary, ["apps/cli/cli.ts", "positions"], { cwd: root });
     expect(stdout).toContain("Portfolio value   $63,180.00");
   });
 });

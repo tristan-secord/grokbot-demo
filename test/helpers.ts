@@ -1,5 +1,4 @@
-import { Decimal } from "../src/domain/decimal.js";
-import type { Account, Quote, Trade } from "../src/domain/types.js";
+import { type Decimal, type Account, type Quote, type Trade } from "../services/portfolio/index.js";
 
 export function account(overrides: Partial<Account> = {}): Account {
   return {

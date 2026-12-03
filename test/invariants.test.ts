@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { shiftISODate } from "../src/domain/dates.js";
-import { D, type Decimal } from "../src/domain/decimal.js";
-import { InsufficientSharesError } from "../src/domain/errors.js";
-import { computePortfolio } from "../src/domain/portfolio.js";
-import type { Account, PortfolioSnapshot, Quote, Trade } from "../src/domain/types.js";
+import {
+  computePortfolio,
+  D,
+  InsufficientSharesError,
+  shiftISODate,
+  type Account,
+  type Decimal,
+  type PortfolioSnapshot,
+  type Quote,
+  type Trade,
+} from "../services/portfolio/index.js";
 
 const accounts: Account[] = [
   { id: "a", name: "A", currency: "USD" },

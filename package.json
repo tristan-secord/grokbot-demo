@@ -8,7 +8,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "start": "tsx src/cli.ts",
+    "start": "tsx apps/cli/cli.ts",
+    "serve": "tsx apps/api/server.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

@@ -1,6 +1,5 @@
-import { PortfolioError } from "./domain/errors.js";
-import { loadDemoDigest, loadDemoSnapshot } from "./app/demo.js";
-import { DEMO_AS_OF } from "./providers/fixture/data.js";
+import { DEMO_AS_OF, PortfolioError } from "../../services/portfolio/index.js";
+import { loadDemoDigest, loadDemoSnapshot } from "./demo.js";
 import { renderPnl, renderPositions } from "./render.js";
 
 export type CliCommand = "digest" | "positions" | "pnl" | "help";
@@ -113,7 +112,8 @@ export async function run(
   }
 }
 
-const invokedDirectly = process.argv[1]?.endsWith("/src/cli.ts") || process.argv[1]?.endsWith("/src/cli.js");
+const invokedDirectly =
+  process.argv[1]?.endsWith("/apps/cli/cli.ts") || process.argv[1]?.endsWith("/apps/cli/cli.js");
 
 if (invokedDirectly) {
   run(process.argv.slice(2))

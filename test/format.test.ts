@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { D } from "../src/domain/decimal.js";
-import { formatMoney, formatPercent, formatQuantity } from "../src/format.js";
+import { formatMoney, formatPercent, formatQuantity } from "../apps/cli/format.js";
+import { D } from "../services/portfolio/index.js";
 
 describe("formatting", () => {
   it("rounds half up to cents and inserts separators", () => {

@@ -1,5 +1,4 @@
-import { assertISODate } from "../../domain/dates.js";
-import { ValidationError } from "../../domain/errors.js";
+import { assertISODate, ValidationError } from "../../portfolio/index.js";
 import type { NewsItem, NewsProvider, NewsQuery } from "../types.js";
 import { demoNews } from "./data.js";
 
