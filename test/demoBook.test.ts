@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { loadDemoDigest, loadDemoSnapshot } from "../src/app/demo.js";
-import { buildSnapshot } from "../src/app/service.js";
-import { NoPriceError } from "../src/domain/errors.js";
-import { loadDemoBook } from "../src/providers/fixture/data.js";
-import { FixturePriceProvider } from "../src/providers/fixture/priceProvider.js";
-import { generateSignals, resolveThresholds } from "../src/signals/rules.js";
+import { loadDemoDigest, loadDemoSnapshot } from "../apps/cli/demo.js";
+import { buildSnapshot } from "../apps/cli/service.js";
+import { generateSignals, resolveThresholds } from "../apps/cli/signals/rules.js";
+import { FixturePriceProvider } from "../services/market-data/index.js";
+import { loadDemoBook, NoPriceError } from "../services/portfolio/index.js";
 import { expectDec } from "./helpers.js";
 
 describe("sample book", () => {

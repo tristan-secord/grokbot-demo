@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildDailyDigest } from "../src/app/service.js";
-import { computePortfolio } from "../src/domain/portfolio.js";
-import { loadDemoBook } from "../src/providers/fixture/data.js";
-import { FixtureNewsProvider } from "../src/providers/fixture/newsProvider.js";
-import { FixturePriceProvider } from "../src/providers/fixture/priceProvider.js";
-import { buildDigest } from "../src/signals/digest.js";
-import { generateSignals, resolveThresholds } from "../src/signals/rules.js";
-import type { DigestContext, DigestSummarizer } from "../src/signals/summarizer.js";
+import { buildDailyDigest } from "../apps/cli/service.js";
+import { buildDigest } from "../apps/cli/signals/digest.js";
+import { generateSignals, resolveThresholds } from "../apps/cli/signals/rules.js";
+import type { DigestContext, DigestSummarizer } from "../apps/cli/signals/summarizer.js";
+import { FixtureNewsProvider, FixturePriceProvider } from "../services/market-data/index.js";
+import { computePortfolio, loadDemoBook } from "../services/portfolio/index.js";
 import { account, quote, trade } from "./helpers.js";
 
 describe("digest", () => {

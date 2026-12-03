@@ -1,11 +1,16 @@
-import { shiftISODate } from "../domain/dates.js";
-import { computePortfolio, openSymbols } from "../domain/portfolio.js";
-import type { Account, PortfolioSnapshot, Trade } from "../domain/types.js";
-import type { NewsItem, NewsProvider, PriceProvider } from "../providers/types.js";
-import { buildDigest } from "../signals/digest.js";
-import { generateSignals, resolveThresholds } from "../signals/rules.js";
-import type { DigestSummarizer } from "../signals/summarizer.js";
-import type { Signal, ThresholdInput } from "../signals/types.js";
+import {
+  computePortfolio,
+  openSymbols,
+  shiftISODate,
+  type Account,
+  type PortfolioSnapshot,
+  type Trade,
+} from "../../services/portfolio/index.js";
+import type { NewsItem, NewsProvider, PriceProvider } from "../../services/market-data/index.js";
+import { buildDigest } from "./signals/digest.js";
+import { generateSignals, resolveThresholds } from "./signals/rules.js";
+import type { DigestSummarizer } from "./signals/summarizer.js";
+import type { Signal, ThresholdInput } from "./signals/types.js";
 
 export const DEFAULT_NEWS_WINDOW_DAYS = 30;
 

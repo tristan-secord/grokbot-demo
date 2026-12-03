@@ -1,6 +1,4 @@
-import { assertISODate } from "../../domain/dates.js";
-import { NoPriceError, ValidationError } from "../../domain/errors.js";
-import type { Quote } from "../../domain/types.js";
+import { assertISODate, NoPriceError, ValidationError, type Quote } from "../../portfolio/index.js";
 import type { PriceBar, PriceProvider } from "../types.js";
 import { demoPriceHistory } from "./data.js";
 

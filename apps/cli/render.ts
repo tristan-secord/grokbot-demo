@@ -1,4 +1,4 @@
-import type { PortfolioSnapshot } from "./domain/types.js";
+import type { PortfolioSnapshot } from "../../services/portfolio/index.js";
 import { formatMoney, formatPercent, formatQuantity } from "./format.js";
 
 export function renderPositions(snapshot: PortfolioSnapshot): string {

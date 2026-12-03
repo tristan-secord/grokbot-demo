@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertISODate, shiftISODate } from "../src/domain/dates.js";
-import { ValidationError } from "../src/domain/errors.js";
+import { assertISODate, shiftISODate, ValidationError } from "../services/portfolio/index.js";
 
 describe("dates", () => {
   it("rejects impossible calendar dates", () => {

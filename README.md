@@ -12,9 +12,10 @@ Requires Node.js 20 or newer.
 npm install
 npm test
 npm start
+npm run serve
 ```
 
-`npm start` prints the sample digest as of 2026-12-01. The summary should report a portfolio value of $63,180.00 and three signals: take profit in AAPL, review MSFT, and concentration in VTI. `npm test` runs the unit tests and the invariant checks. `npm run typecheck` runs the TypeScript compiler.
+`npm start` prints the sample digest as of 2026-12-01. The summary should report a portfolio value of $63,180.00 and three signals: take profit in AAPL, review MSFT, and concentration in VTI. `npm test` runs the unit tests, the invariant checks, and the service-boundary check. `npm run typecheck` runs the TypeScript compiler. `npm run serve` starts a local API on port 3000 (`PORT` overrides it) with `GET /health` and `GET /positions`.
 
 ## Commands
 
@@ -24,11 +25,12 @@ npm start -- positions            # open positions by account
 npm start -- pnl                  # realized and unrealized P&L by symbol
 npm start -- pnl --as-of 2026-08-01
 npm start -- help
+npm run serve                     # GET /health and GET /positions
 ```
 
 `--as-of` values the sample book on that calendar date. Trades after the date are ignored. Each price is the latest fixture close on or before the date. The default date is `2026-12-01`, so a local run does not change from one day to the next.
 
-Library entry points live in `src/index.ts`. `buildSnapshot` and `buildDailyDigest` take a book plus a `PriceProvider` and a `NewsProvider`.
+Service entry points are `services/portfolio/index.ts` and `services/market-data/index.ts`. `buildSnapshot` and `buildDailyDigest` in `apps/cli/service.ts` take a book plus a `PriceProvider` and a `NewsProvider`. Import another service only through its `index.ts`. `test/boundaries.test.ts` fails the build on a deep import.
 
 ## Cost basis
 
@@ -91,17 +93,17 @@ news (NewsProvider) -----> signal rules ---------> digest
                                          (template now, model later)
 ```
 
-| Path | Role |
-| --- | --- |
-| `src/domain/averageCost.ts` | Buy and sell ledger for one account and symbol |
-| `src/domain/portfolio.ts` | Valuation, allocation, and the account/symbol rollup |
-| `src/providers/types.ts` | `PriceProvider` and `NewsProvider` |
-| `src/providers/fixture/` | Sample accounts, trades, closes, and headlines |
-| `src/signals/rules.ts` | Threshold rules |
-| `src/signals/digest.ts` | Markdown digest |
-| `src/signals/summarizer.ts` | Summary seam |
-| `src/app/service.ts` | Wires a book to providers, signals, and the digest |
-| `src/cli.ts` | `digest`, `positions`, and `pnl` |
+| Path | Owner | Role |
+| --- | --- | --- |
+| `services/portfolio/` | Portfolio EM | Trades, average cost, positions, and the read-only cost-basis API |
+| `services/market-data/` | Market Data EM | Fixture prices, headlines, and `dailyCloseChange` |
+| `services/alerts/` | Alerts EM | Empty Position Alerts stub |
+| `apps/cli/signals/rules.ts` |  | Threshold rules |
+| `apps/cli/signals/digest.ts` |  | Markdown digest |
+| `apps/cli/signals/summarizer.ts` |  | Summary seam |
+| `apps/cli/service.ts` |  | Wires a book to providers, signals, and the digest |
+| `apps/cli/cli.ts` |  | `digest`, `positions`, and `pnl` |
+| `apps/api/server.ts` |  | `GET /health` and `GET /positions` |
 
 A live price or news feed is a new class that implements the provider interface. Pass it to `buildSnapshot` or `buildDailyDigest`. Keep fixture data free of secrets.
 
@@ -117,7 +119,7 @@ Two USD accounts, Brokerage and IRA.
 | NVDA | Brokerage | Trim. Bought 10 at $100 on 2026-04-01, sold 4 at $150 on 2026-09-03. Mark $110. |
 | JNJ | IRA | Quiet. 20 shares at $150, mark $156. |
 
-Fees in the sample are zero so the round numbers stay readable. Fee handling is covered in the tests. Closes are in `src/providers/fixture/data.ts`.
+Fees in the sample are zero so the round numbers stay readable. Fee handling is covered in the tests. Trades are in `services/portfolio/demoBook.ts`. Closes and headlines are in `services/market-data/fixture/data.ts`.
 
 December totals: market value $63,180.00, remaining cost $56,600.00, realized P&L $200.00, unrealized P&L $6,580.00.
 
@@ -145,13 +147,15 @@ GitHub Actions (`.github/workflows/ci.yml`) runs `npm run typecheck` and `npm te
 ## Layout
 
 ```text
-src/domain/        positions, average cost, dates, errors
-src/providers/     price and news interfaces, plus fixtures
-src/signals/       rules, digest, summarizer
-src/app/           composition of the book, providers, and digest
-src/cli.ts         command line
-test/              unit tests and invariant checks
+services/portfolio/     trades, positions, average-cost P&L (Portfolio EM)
+services/market-data/   fixture prices and headlines (Market Data EM)
+services/alerts/        Position Alerts stub (Alerts EM)
+apps/cli/               digest, positions, and pnl commands
+apps/api/               GET /health and GET /positions
+test/                   unit tests, invariant checks, and the boundary check
 ```
+
+Each service README names its owner and its public exports. A service may import another service only from that service's `index.ts`. Apps follow the same rule. The ledger in `services/portfolio/averageCost.ts` is internal.
 
 ## Outside this version
 

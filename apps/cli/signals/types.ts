@@ -1,4 +1,4 @@
-import type { Decimal } from "../domain/decimal.js";
+import type { Decimal } from "../../../services/portfolio/index.js";
 
 export type SignalKind = "take_profit" | "review_loss" | "concentration";
 

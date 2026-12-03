@@ -1,6 +1,6 @@
-import type { PortfolioSnapshot, SymbolPosition } from "../domain/types.js";
+import type { PortfolioSnapshot, SymbolPosition } from "../../../services/portfolio/index.js";
 import { formatMoney, formatPercent, formatQuantity } from "../format.js";
-import type { NewsItem } from "../providers/types.js";
+import type { NewsItem } from "../../../services/market-data/index.js";
 import type { Signal, SignalThresholds } from "./types.js";
 import {
   TemplateSummarizer,

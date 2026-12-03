@@ -1,4 +1,4 @@
-import type { Decimal } from "./domain/decimal.js";
+import type { Decimal } from "../../services/portfolio/index.js";
 
 export function formatMoney(value: Decimal, options?: { signed?: boolean }): string {
   const rounded = value.toDecimalPlaces(2);
