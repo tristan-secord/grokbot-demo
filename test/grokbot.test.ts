@@ -95,9 +95,24 @@ describe("grokbot config", () => {
     expect(template).toContain("```mermaid");
     const projects = readFileSync(path.join(grokbot, "projects.md"), "utf8");
     expect(projects).toContain("Position Alerts");
+    expect(projects).toContain("Consulted EMs");
+    expect(projects).toContain("Plan link");
     expect(projects).toContain("Alerts EM");
     expect(projects).toContain("Portfolio EM");
     expect(projects).toContain("Market Data EM");
     expect(projects).toContain("planning");
+  });
+
+  it("keeps project names out of bot files and the planning skills", () => {
+    const banned = "Position Alerts";
+    const botFiles = readdirSync(path.join(grokbot, "bots")).filter((name) => name.endsWith(".md"));
+    for (const file of botFiles) {
+      const text = readFileSync(path.join(grokbot, "bots", file), "utf8");
+      expect(text, file).not.toContain(banned);
+    }
+    for (const file of ["feature-planning.md", "ticket-breakdown.md"]) {
+      const text = readFileSync(path.join(grokbot, "skills", file), "utf8");
+      expect(text, file).not.toContain(banned);
+    }
   });
 });

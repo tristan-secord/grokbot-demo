@@ -17,4 +17,4 @@ The shape below is a sketch, not a contract:
 
 The digest rules that already ship (take profit at +20%, review a loss at −15%, concentration at 40%) stay in `apps/cli`. They are not this service.
 
-Do not add implementation here until a human approves the product rules. The planning steps are `grokbot/skills/feature-planning.md`. Alerts EM leads that conversation and does not write the code.
+Do not add implementation here until a human approves a plan. The planning steps are `grokbot/skills/feature-planning.md`. Which EM leads a project is recorded in `grokbot/projects.md`, not in a bot file.

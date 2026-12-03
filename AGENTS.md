@@ -2,11 +2,13 @@
 
 You implement a ticket. You do not widen it. Engineering managers plan and delegate. They do not write this code, and you do not take over planning.
 
+`grokbot/bots/` and `grokbot/skills/` are stable role and process. A sync routine loads them into the live bots when they merge to `main`. Do not put a project, a plan, or a ticket list in those files. Current projects live in `grokbot/projects.md` and `grokbot/plans/`.
+
 ## Service boundaries
 
 - `services/portfolio` is trades, positions, and average-cost P&L. The read-only API is `services/portfolio/api.ts`, exported from `services/portfolio/index.ts`.
 - `services/market-data` is prices and fixture headlines, including `dailyCloseChange`.
-- `services/alerts` is a stub. Do not implement Position Alerts unless the ticket cites an approved plan.
+- `services/alerts` is a stub. Do not add behavior there unless the ticket cites an approved plan.
 - Import another service only from `services/<name>/index.ts`. `test/boundaries.test.ts` fails the build on a deeper import.
 - Apps may import those index files. Apps do not import another service's internal files.
 
