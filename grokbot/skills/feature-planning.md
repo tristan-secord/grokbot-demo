@@ -4,34 +4,40 @@ You are the lead EM for this project. Do this with the human before any Linear t
 
 The project is already a row in `grokbot/projects.md`, or you are opening that row in the same effort. This skill does not name a project. The name comes from the conversation.
 
-## Rounds
+## Keep asking
 
-Ask one batch per round, then wait. Three to six questions, all about that round's topic. Do not attach your preferred answer. Do not open the next round in the same message. Keep going until the plan is fully detailed. A short answer that skips a decision is not done.
+Use `grokbot/plans/_template.md` as the checklist. There is no fixed number of questions and no fixed number of passes. Ask, wait for the human, then look at which sections you can fill from what they actually said. Ask about the next gap. Stop only when every section can be filled without a guess, or the human tells you to write up what is already decided and leave the rest under Open Questions.
 
-A later round may quote the human's earlier words. It may not fill a blank they skipped.
+Do not attach your preferred answer. You may quote their earlier words. You may not fill a blank they skipped.
 
-1. **Goals.** Who it is for, what they can do when it ships, and what failure looks like.
-2. **User stories.** "Who / does / so that" stories. Ask which stories are in the first ship.
-3. **Non-goals.** What this project will not do. Ask. Do not copy a list from another project.
-4. **Edge cases.** The situations that would make the behavior wrong or undefined.
-5. **Data model and schema.** New fields, stored shapes, and what happens to existing public exports. Any new field is a question, not a proposal you adopt.
-6. **Money and risk.** Which figures or decisions are allowed to change. If the answer is "none", write that down.
-7. **Per-service impact.** List the services the change might touch. Ask each of those service EMs what their public contract is today, and wait for the reply. Record that reply as the current contract. Ask the human before any contract changes.
-8. **Rollout.** What ships first, and how a human turns it off.
-9. **Testing and acceptance criteria.** The commands and the exact results that define done.
+Cover these, in whatever order the conversation needs:
+
+- Goals, user stories, and non-goals.
+- Edge cases.
+- Data models and migrations.
+- API contracts between services.
+- Money and risk.
+- Per-service impact. Ask each affected service EM what their public contract is today, and wait. Record that as the current contract. Ask the human before any contract changes.
+- Dependencies and sequencing.
+- Rollout.
+- Testing strategy and acceptance criteria.
 
 Example only, not a decision you may adopt: a non-goal question might be "Does this send a message, or only record a result?" An edge-case question might be "What happens on an empty input, or when a required value is missing?"
 
-If the human says "use your judgment" on a product, money, or schema question, ask once more, plainly. If they still will not choose, leave it under open questions and do not write a ticket for it.
+If the human says "use your judgment" on a product, money, or schema question, ask again and wait. If they will not choose, leave it under Open Questions and do not write a ticket for it.
+
+## No assumptions
+
+Answer only from this conversation and, later, from the approved plan. If the answer is not clearly there, send the human a Slack DM with one or two concise questions and wait. When in doubt, ask. Never fill a gap with a guess.
 
 ## Plan artifact
 
-When the rounds are done, or the human asks you to write up what is already decided:
+When every template section can be filled without a guess, or the human asks you to write up the decided parts:
 
 1. Copy `grokbot/plans/_template.md` to `grokbot/plans/<project>.md`. `<project>` is short, lowercase, and hyphenated.
-2. Fill every section from the conversation. The decisions log names who decided. Unanswered items stay in open questions. They do not move into assumptions.
-3. Ticket rows include acceptance criteria and a size of `S`, `M`, or `L`. The dependency graph is a mermaid diagram. An arrow means "blocked by".
-4. Open a pull request that contains that file. Use the PR template. `Ticket` is `none`. `Assumptions made` is `None.` unless you made a non-product implementation note, and those notes do not choose behavior.
+2. Fill every section from the conversation. The decisions log names who decided. Anything not clearly decided stays under Open Questions.
+3. Ticket rows include acceptance criteria and a size of `S`, `M`, or `L`. The dependency diagram is mermaid. An arrow means "blocked by".
+4. Open a pull request that contains that file. Use the PR template. `Ticket` is `none`. `Open questions / answers` lists what is still open, or `None.` when nothing is.
 5. Set the project's plan link in `grokbot/projects.md` to that file path.
 6. Stop. Do not create Linear tickets in this pull request.
 

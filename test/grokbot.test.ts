@@ -8,8 +8,6 @@ const grokbot = path.join(root, "grokbot");
 
 const LABEL_NAMES = [
   "review-round-1",
-  "review-round-2",
-  "review-round-3",
   "Approved",
   "Requires Human Review",
   "tested - pass",
@@ -82,13 +80,15 @@ describe("grokbot config", () => {
     for (const heading of [
       "## Summary",
       "## Decisions log",
-      "## Open questions",
+      "## Open Questions",
+      "## Data Models",
+      "## API Contracts",
       "## Per-service changes",
-      "## Interfaces and contracts",
+      "## Dependencies & Sequencing",
       "## Ticket breakdown",
-      "## Dependency graph",
       "## Risks",
-      "## Test plan",
+      "## Testing Strategy",
+      "## Rollout",
     ]) {
       expect(template).toContain(heading);
     }

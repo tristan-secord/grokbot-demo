@@ -4,10 +4,11 @@
 
 ## Summary
 
-## Assumptions made
+## Open questions / answers
 
-<!-- Write "None." or a short list of implementation choices.
-     A money formula, a product rule, or a schema change is not an assumption. Ask the human. -->
+<!-- None. — or a list.
+     Question, who was asked (lead EM or human), and the answer once it exists.
+     Do not guess. If you are unsure, stop and ask the lead EM. -->
 
 ## Test plan
 

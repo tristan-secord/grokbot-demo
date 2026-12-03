@@ -21,7 +21,8 @@ Do not change average cost, fees, the P&L identity, rounding, or the sample-book
 Use `.github/pull_request_template.md`.
 
 - `Ticket` links the Linear issue.
-- `Assumptions made` is `None.` or a list of small implementation choices. Do not hide a product decision, a formula, or a schema change there.
+- `Open questions / answers` is `None.` or a list of questions and the answers you were given. Do not guess a product decision, a formula, or a schema change.
+- If you are unsure, even mid-work, stop. Post the question on the pull request or the ticket, tagged for the lead EM, or message the EM. Wait for the answer. The EM answers from the approved plan, or asks the human on Slack and relays what they said.
 - Do not merge.
 
 ## Review

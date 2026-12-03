@@ -2,22 +2,12 @@
   {
     "name": "review-round-1",
     "color": "fbca04",
-    "description": "Reviewer round 1 of 3. Blocking comments are open."
-  },
-  {
-    "name": "review-round-2",
-    "color": "f9d0c4",
-    "description": "Reviewer round 2 of 3. Blocking comments are open."
-  },
-  {
-    "name": "review-round-3",
-    "color": "d93f0b",
-    "description": "Reviewer round 3 of 3. No further review round after this."
+    "description": "The reviewer has run once. There is no second review pass."
   },
   {
     "name": "Approved",
     "color": "0e8a16",
-    "description": "Reviewer found no blocking issues. QA may run. A human still merges."
+    "description": "Reviewer found no blocking issues on the single pass. QA may run. A human still merges."
   },
   {
     "name": "Requires Human Review",

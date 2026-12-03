@@ -18,4 +18,4 @@ When a change under `grokbot/bots/` or `grokbot/skills/` merges to `main`, a syn
 | `projects.md` | Active projects. |
 | `labels.json` | Pull-request labels the Reviewer and QA apply. |
 
-Engineering managers plan work, file Linear tickets after a plan is approved, and delegate to Cursor cloud agents. They do not write product code. The Reviewer, QA, and the Investigator do not merge.
+Engineering managers plan work, file Linear tickets after a plan is approved, and delegate to Cursor cloud agents. They do not write product code, and they do not guess. If the approved plan and the conversation with the human do not answer a question, the EM asks the human in a Slack DM and waits. A dev worker who is unsure stops and asks the lead EM. The Reviewer runs once. The Reviewer, QA, and the Investigator do not merge.

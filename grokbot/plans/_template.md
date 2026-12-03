@@ -4,9 +4,11 @@ Slug: `<feature-slug>`
 Lead EM:
 Status: draft
 
+Fill a section only from what the human, or a consulted EM describing their current contract, actually said. If a section would require a guess, leave the gap under Open Questions and do not invent the rest.
+
 ## Summary
 
-What this feature is, in a few sentences a human can correct. No unstated product choices.
+What this feature is, in a few sentences a human can correct.
 
 ## Decisions log
 
@@ -14,11 +16,19 @@ What this feature is, in a few sentences a human can correct. No unstated produc
 | --- | --- | --- |
 |  |  |  |
 
-`Who decided` is the human's name for a product, money, or schema choice. Another EM may be listed only when they described their service's current contract. An empty choice stays an open question. It is not an assumption.
+`Who decided` is the human's name for a product, money, or schema choice. Another EM may be listed only when they described their service's current contract. An empty choice stays an open question.
 
-## Open questions
+## Open Questions
 
 - 
+
+## Data Models
+
+Every data model and migration to create or change. Include fields, types, and what happens to existing rows. Write `no change` when none. Do not add a field the human did not accept.
+
+## API Contracts
+
+Endpoints and events between services, including request and response shapes. Public imports stay on `services/<name>/index.ts`. Write `no change` when none.
 
 ## Per-service changes
 
@@ -30,11 +40,18 @@ What this feature is, in a few sentences a human can correct. No unstated produc
 
 ### Apps
 
-Write "no change" when a service is untouched. Do not leave a section blank.
+Write `no change` when a service is untouched. Do not leave a section blank.
 
-## Interfaces and contracts
+## Dependencies & Sequencing
 
-Public exports, request and response shapes, and what other services may call. Paths are `services/<name>/index.ts` only.
+What must land before something else, and why. The diagram below is that order.
+
+```mermaid
+flowchart LR
+  T1[T1 title]
+```
+
+An arrow `T1 --> T2` means T2 is blocked by T1.
 
 ## Ticket breakdown
 
@@ -44,19 +61,14 @@ Public exports, request and response shapes, and what other services may call. P
 
 Size is `S`, `M`, or `L`. It is not a count of days. Acceptance criteria are checks a person can run with `npm test`, `npm start`, or `npm run serve`.
 
-## Dependency graph
-
-```mermaid
-flowchart LR
-  T1[T1 title]
-```
-
-An arrow `T1 --> T2` means T2 is blocked by T1.
-
 ## Risks
 
-Include money-math risk, schema risk, and anything a human still has to decide.
+Money-math risk, schema risk, and anything still under Open Questions.
 
-## Test plan
+## Testing Strategy
 
-Commands and the figures or labels that must show up. Name the existing tests that must stay green.
+Commands, the figures or labels that must show up, and the existing tests that must stay green.
+
+## Rollout
+
+What ships first, and how a human turns it off. If this is not decided, say so here and list the question under Open Questions.
