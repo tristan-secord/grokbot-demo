@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { D } from "../src/domain/decimal.js";
+import { formatMoney, formatPercent, formatQuantity } from "../src/format.js";
+
+describe("formatting", () => {
+  it("rounds half up to cents and inserts separators", () => {
+    expect(formatMoney(D("1.005"))).toBe("$1.01");
+    expect(formatMoney(D("1.004"))).toBe("$1.00");
+    expect(formatMoney(D("-0.004"))).toBe("$0.00");
+    expect(formatMoney(D("63180"))).toBe("$63,180.00");
+    expect(formatMoney(D("5700"), { signed: true })).toBe("+$5,700.00");
+    expect(formatMoney(D("-1800"), { signed: true })).toBe("-$1,800.00");
+    expect(formatMoney(D("0"), { signed: true })).toBe("$0.00");
+  });
+
+  it("formats quantities and percents", () => {
+    expect(formatQuantity(D("100"))).toBe("100");
+    expect(formatQuantity(D("1.50"))).toBe("1.5");
+    expect(formatQuantity(D("0.25"))).toBe("0.25");
+    expect(formatPercent(D("0.3"), { signed: true })).toBe("+30.0%");
+    expect(formatPercent(D("-0.2"))).toBe("-20.0%");
+    expect(formatPercent(D("0.435264"))).toBe("43.5%");
+  });
+});
