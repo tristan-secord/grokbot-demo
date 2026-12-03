@@ -1,6 +1,6 @@
 # Folio
 
-This repo is a Grok Bot demo sandbox.
+This repo is a Grok Bot demo sandbox for the Folio app.
 
 A small personal-investment sandbox. It turns a book of trades into positions, average-cost profit and loss, allocation, and a daily markdown digest. Prices and news come from fixtures, so the app runs with no API keys.
 
