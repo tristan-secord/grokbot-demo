@@ -1,5 +1,7 @@
 # Folio
 
+This repo is a Grok Bot demo sandbox.
+
 A small personal-investment sandbox. It turns a book of trades into positions, average-cost profit and loss, allocation, and a daily markdown digest. Prices and news come from fixtures, so the app runs with no API keys.
 
 This is the foundation for a later app that watches positions, history, and headlines, then suggests what to review, trim, or add to. The rules and the accounting below are deterministic. A language-model summary can be plugged in later without changing those figures.
