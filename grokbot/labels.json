@@ -1,0 +1,37 @@
+[
+  {
+    "name": "review-round-1",
+    "color": "fbca04",
+    "description": "Reviewer round 1 of 3. Blocking comments are open."
+  },
+  {
+    "name": "review-round-2",
+    "color": "f9d0c4",
+    "description": "Reviewer round 2 of 3. Blocking comments are open."
+  },
+  {
+    "name": "review-round-3",
+    "color": "d93f0b",
+    "description": "Reviewer round 3 of 3. No further review round after this."
+  },
+  {
+    "name": "Approved",
+    "color": "0e8a16",
+    "description": "Reviewer found no blocking issues. QA may run. A human still merges."
+  },
+  {
+    "name": "Requires Human Review",
+    "color": "5319e7",
+    "description": "A bot will not approve this. A human decides."
+  },
+  {
+    "name": "tested - pass",
+    "color": "1d76db",
+    "description": "QA ran the ticket's acceptance criteria and they held."
+  },
+  {
+    "name": "tested - failed",
+    "color": "b60205",
+    "description": "QA ran the ticket's acceptance criteria and at least one failed."
+  }
+]

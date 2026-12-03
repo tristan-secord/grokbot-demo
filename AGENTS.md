@@ -1,0 +1,29 @@
+# Coding agents
+
+You implement a ticket. You do not widen it. Engineering managers plan and delegate. They do not write this code, and you do not take over planning.
+
+## Service boundaries
+
+- `services/portfolio` is trades, positions, and average-cost P&L. The read-only API is `services/portfolio/api.ts`, exported from `services/portfolio/index.ts`.
+- `services/market-data` is prices and fixture headlines, including `dailyCloseChange`.
+- `services/alerts` is a stub. Do not implement Position Alerts unless the ticket cites an approved plan.
+- Import another service only from `services/<name>/index.ts`. `test/boundaries.test.ts` fails the build on a deeper import.
+- Apps may import those index files. Apps do not import another service's internal files.
+
+## Money
+
+Do not change average cost, fees, the P&L identity, rounding, or the sample-book totals unless the ticket quotes the formula a human approved. Money is `decimal.js`, not a JavaScript number. Display rounding happens only when formatting.
+
+## Pull request
+
+Use `.github/pull_request_template.md`.
+
+- `Ticket` links the Linear issue.
+- `Assumptions made` is `None.` or a list of small implementation choices. Do not hide a product decision, a formula, or a schema change there.
+- Do not merge.
+
+## Review
+
+Read `grokbot/skills/` before you push, especially `review-money-math.md`, `review-boundaries.md`, `review-tests.md`, and `review-assumptions.md`. Those checklists are what the Reviewer blocks on.
+
+When a comment starts with `@cursor`, fix the blocking comments or reply on the PR with why the code should stay. Do not start a new product behavior in that reply.
