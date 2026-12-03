@@ -159,7 +159,7 @@ Each service README names its owner and its public exports. A service may import
 
 ## Grok Bot
 
-Bot definitions and skills live in `grokbot/bots/` and `grokbot/skills/`. Those files are the stable role and process. A sync routine loads them into the live bots when they merge to `main`. Current projects live in `grokbot/projects.md` and `grokbot/plans/`. Coding agents follow `AGENTS.md`. The pull request template is `.github/pull_request_template.md`.
+Bot definitions and skills live in `grokbot/bots/` and `grokbot/skills/`. That repo copy is the source of truth. A sync routine overwrites live bot descriptions and skills from it on every merge to `main`, and a nightly drift check restores the repo version. Current projects live in `grokbot/projects.md` and `grokbot/plans/`. Coding agents follow `AGENTS.md`. The pull request template is `.github/pull_request_template.md`.
 
 ## Outside this version
 

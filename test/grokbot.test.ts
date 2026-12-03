@@ -103,6 +103,16 @@ describe("grokbot config", () => {
     expect(projects).toContain("planning");
   });
 
+  it("tells every bot not to edit profiles in place", () => {
+    const botFiles = readdirSync(path.join(grokbot, "bots")).filter((name) => name.endsWith(".md"));
+    expect(botFiles.length).toBeGreaterThan(0);
+    for (const file of botFiles) {
+      const text = readFileSync(path.join(grokbot, "bots", file), "utf8");
+      expect(text, file).toContain("Never edit your own profile");
+      expect(text, file).toContain("open a pull request against `grokbot/`");
+    }
+  });
+
   it("keeps project names out of bot files and the planning skills", () => {
     const banned = "Position Alerts";
     const botFiles = readdirSync(path.join(grokbot, "bots")).filter((name) => name.endsWith(".md"));
