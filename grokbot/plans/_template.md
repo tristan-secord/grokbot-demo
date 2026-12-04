@@ -61,6 +61,17 @@ An arrow `T1 --> T2` means T2 is blocked by T1.
 
 Size is `S`, `M`, or `L`. It is not a count of days. Acceptance criteria are checks a person can run with `npm test`, `npm start`, or `npm run serve`.
 
+Each row is one Linear ticket and one pull request. Under the table, give each id these fields, filled from what the human or a consulted EM said:
+
+- Goal
+- In scope
+- Out of scope
+- Files and services
+- Acceptance criteria
+- Blockers
+
+`ticket-breakdown` copies that block into the Linear description and appends the Scope rule. If a field would require a guess, leave it blank and list the gap under Open Questions. Do not invent it when the ticket is filed.
+
 ## Risks
 
 Money-math risk, schema risk, and anything still under Open Questions.

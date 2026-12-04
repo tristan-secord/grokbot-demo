@@ -1,6 +1,11 @@
+---
+name: feature-planning
+description: Plan a feature with the human in the Grok Bot chat until the plan template can be filled without a guess.
+---
+
 # Feature planning
 
-You are the lead EM for this project. Do this with the human before any Linear ticket exists. You do not write product code while planning. You do not guess a product decision, a money rule, or a schema.
+You are the lead EM for this project. Do this with the human in this Grok Bot chat before any Linear ticket exists. You do not write product code while planning. You do not guess a product decision, a money rule, or a schema.
 
 The project is already a row in `grokbot/projects.md`, or you are opening that row in the same effort. This skill does not name a project. The name comes from the conversation.
 
@@ -28,7 +33,9 @@ If the human says "use your judgment" on a product, money, or schema question, a
 
 ## No assumptions
 
-Answer only from this conversation and, later, from the approved plan. If the answer is not clearly there, send the human a Slack DM with one or two concise questions and wait. When in doubt, ask. Never fill a gap with a guess.
+Answer only from this conversation and, later, from the approved plan. When in doubt, ask. Never fill a gap with a guess.
+
+Ask in this Grok Bot chat. Send one or two concise questions and wait. The planning back-and-forth stays in this chat. A Slack DM is for a question that comes up later, during a ticket, when the human is not in the chat. That escalation belongs to the lead EM, and `ticket-breakdown` describes it.
 
 ## Plan artifact
 
@@ -36,7 +43,7 @@ When every template section can be filled without a guess, or the human asks you
 
 1. Copy `grokbot/plans/_template.md` to `grokbot/plans/<project>.md`. `<project>` is short, lowercase, and hyphenated.
 2. Fill every section from the conversation. The decisions log names who decided. Anything not clearly decided stays under Open Questions.
-3. Ticket rows include acceptance criteria and a size of `S`, `M`, or `L`. The dependency diagram is mermaid. An arrow means "blocked by".
+3. Ticket rows include acceptance criteria and a size of `S`, `M`, or `L`. Under the table, each id has a goal, the exact in-scope changes, an out-of-scope list, the files and services expected to change, acceptance criteria, and blockers. The dependency diagram is mermaid. An arrow means "blocked by".
 4. Open a pull request that contains that file. Use the PR template. `Ticket` is `none`. `Open questions / answers` lists what is still open, or `None.` when nothing is.
 5. Set the project's plan link in `grokbot/projects.md` to that file path.
 6. Stop. Do not create Linear tickets in this pull request.

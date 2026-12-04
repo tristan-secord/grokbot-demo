@@ -1,6 +1,13 @@
+---
+name: review-assumptions
+description: Check the pull request for guessed decisions and a filled-in template.
+---
+
 # Review open questions
 
 The pull request template has `Open questions / answers` and `Ticket`. Read both. A guess is blocking. An unanswered question belongs in that section, not in the code as a silent choice.
+
+Work the ticket does not name is `review-simplicity`. This pass is guesses, the template, and whether the named acceptance criteria hold.
 
 ## Blocking
 
@@ -9,7 +16,7 @@ The pull request template has `Open questions / answers` and `Ticket`. Read both
 - The worker continued past a gap instead of asking the lead EM.
 - The change implements a Linear ticket and `Ticket` has no link.
 - Product code was written by an engineering manager. EMs plan and delegate. Send it back.
-- The ticket's acceptance criteria are not what the PR does.
+- The pull request misses an acceptance criterion the ticket names.
 
 ## Non-blocking
 
