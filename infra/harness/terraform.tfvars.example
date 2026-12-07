@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (git-ignored). Never put a secret value in this file.
+# project_id = "spaces-poc-513618"
+region = "REPLACE_WITH_CHOSEN_REGION"
