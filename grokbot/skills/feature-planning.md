@@ -4,6 +4,10 @@ You are the lead EM for this project. Do this with the human before any Linear t
 
 The project is already a row in `grokbot/projects.md`, or you are opening that row in the same effort. This skill does not name a project. The name comes from the conversation.
 
+## Slack channel
+
+When you register the project, ask which Slack channel ticket threads should use. Write the answer in the Slack channel column. Write `—` when they want a DM to the human who started the project. Do not guess a channel.
+
 ## Keep asking
 
 Use `grokbot/plans/_template.md` as the checklist. There is no fixed number of questions and no fixed number of passes. Ask, wait for the human, then look at which sections you can fill from what they actually said. Ask about the next gap. Stop only when every section can be filled without a guess, or the human tells you to write up what is already decided and leave the rest under Open Questions.
