@@ -55,7 +55,8 @@ Not in this plan, because no decision was given: moving the existing `ticket-bre
 | Kill switch (replaces tiers 1 and 3 above) | Human only. Tristan runs stop-all, which stops all traffic, and key revocation, with a script and a runbook. The 60-minute and $10 per-task caps stay as hard limits that end the task, with no alert. An EM bot can still stop a task it started. | Tristan Secord, Dec 7 2026 |
 | Blocked-egress and push-to-main stops | Kept for January as task-stop only, with no alert. They are cheap because the proxy already sees every request: a request to a non-allowlisted host, or a git push to any ref other than the task's own branch (including `main`), is refused and that one task is stopped. | AI Harness EM, Dec 7 2026, as delegated in Tristan's instructions ("keep them as task-stop only if cheap"). |
 | Lock mechanism | A Firestore table holds the per-session and per-ticket locks and the ticket records. | Tristan Secord, Dec 7 2026 |
-| Changes-requested (January) | A human or EM-bot comment on the agent's PR triggers a resume of that ticket's session. When the Reviewer and QA bots are re-enabled for harness PRs, their changes-requested verdict triggers the same resume (Later). | Tristan Secord, Dec 7 2026 |
+| ~~Changes-requested (January)~~ | Superseded by the next row. Was: a human or EM-bot comment on the agent's PR triggers a resume. | Tristan Secord, Dec 7 2026 |
+| Changes-requested (supersedes the row above) | The harness does not watch GitHub for PR comments. January: a human asks the EM bot for changes, and the EM bot calls `resume` (session_id plus message), the existing resume path. Later, when the Reviewer bot is re-enabled for harness PRs, the Reviewer bot (which already wakes on PRs) asks for changes and triggers the same resume, either by calling it directly or by telling the EM bot. | Agreed with Tristan Secord, Dec 7 2026 |
 | Credentials | The GitHub App private key, the Anthropic API key and the Linear key are Secret Manager secrets. Terraform creates the secret containers only; Tristan adds the values by hand, so they never land in code or Terraform state. Only the proxy's service account has `secretAccessor`; the task-VM service account has none. The proxy mints repo-scoped GitHub installation tokens that last about 1 hour. | Recorded Dec 7 2026 as Tristan's decision per the lead's instruction; written up by AI Harness EM in answer to Tristan's question "How would the proxy get the tokens?". Tristan to confirm in plan review. |
 
 `Who decided` is the human's name for a product, money, or schema choice. Another EM may be listed only when they described their service's current contract. An empty choice stays an open question.
@@ -70,14 +71,13 @@ Listed in priority order.
 4. **New MCP server or extend the existing one.** Whether the harness is a new MCP server or extends the existing `harness_mcp.py` from the POC. Not decided.
 5. **How the $10 cap is measured.** What source of cost the per-task hard limit reads. Not decided.
 6. **Default model.** Which Claude model (and effort) tasks use by default, and who may override it. Only the exclusion of Covered Models is decided.
-7. **How the harness learns of a PR comment.** Whether a GitHub App webhook (which needs an inbound endpoint) or polling tells the harness that a human or EM bot commented on an agent PR, and which comments count (for example, excluding the agent's own). Not decided.
-8. **Linear identity.** Which Linear account or app the proxy-injected credential belongs to, and so who the `ask_em` comment is posted as. Not decided.
-9. **Which EM bots get the question and resume handling.** Whether `AI Harness EM` exists as a bot yet (there is no profile for it in `grokbot/bots/`), and which existing EM bots receive `ask_em` messages. Not decided.
-10. **VM size, region and zone, and GCP quotas.** Machine type and location for task VMs, and whether CPU, address and NAT quotas need an increase for 100 concurrent VMs. Not decided.
-11. **What happens at 30 days.** Whether saved session state is deleted exactly at 30 days, and what a resume of an expired session returns. Not decided.
-12. **Warm pool.** Whether to build a warm pool of pre-booted single-use VMs, and its size. The decision allows it but does not require it.
-13. **Moving off the test GCP project.** When and to what project or org `spaces-poc-513618` is replaced. Not decided.
-14. **ZDR timing.** Tristan arranges ZDR with Anthropic sales. Until it is enabled, the harness runs without ZDR. The date is not known.
+7. **Linear identity.** Which Linear account or app the proxy-injected credential belongs to, and so who the `ask_em` comment is posted as. Not decided.
+8. **Which EM bots get the question and resume handling.** Whether `AI Harness EM` exists as a bot yet (there is no profile for it in `grokbot/bots/`), and which existing EM bots receive `ask_em` messages. Not decided.
+9. **VM size, region and zone, and GCP quotas.** Machine type and location for task VMs, and whether CPU, address and NAT quotas need an increase for 100 concurrent VMs. Not decided.
+10. **What happens at 30 days.** Whether saved session state is deleted exactly at 30 days, and what a resume of an expired session returns. Not decided.
+11. **Warm pool.** Whether to build a warm pool of pre-booted single-use VMs, and its size. The decision allows it but does not require it.
+12. **Moving off the test GCP project.** When and to what project or org `spaces-poc-513618` is replaced. Not decided.
+13. **ZDR timing.** Tristan arranges ZDR with Anthropic sales. Until it is enabled, the harness runs without ZDR. The date is not known.
 
 ## Data Models
 
@@ -109,8 +109,6 @@ The harness exposes MCP tools to EM bots. **Current contract (POC setup C, obser
 | `resume` | EM bot, or a human through the same path | `session_id`, `message` | Starts a new VM, restores saved state, runs `claude --resume <id>` with the message, and takes the lock. Used to answer `ask_em` and to ask for PR changes. |
 | `ask_em` | the agent, inside the task | the question | Stops the run cleanly, saves the session, and sends the question with session id, branch and ticket straight to the EM bot and as a comment on the Linear ticket (posted through the proxy). |
 | stop-all | Tristan only, not an MCP tool for EM bots | none | Stops every task VM and all traffic through the proxy. Key revocation follows the runbook. |
-
-Event (January): a human or EM-bot comment on an agent's PR resumes that ticket's session with the comment as the message, through the same `resume` path and lock. How the harness learns of the comment is under Open Questions. Later: the Reviewer and QA bots' changes-requested verdict triggers the same resume.
 
 Exact input shapes, response fields, and error codes are not decided. Whether these are served by a new MCP server or by extending the POC server is under Open Questions.
 
@@ -145,7 +143,7 @@ All of the real work. Everything is Terraform under `infra/harness`, in GCP proj
 - **Task VM lifecycle (T5).** A fresh VM per task, used once and destroyed; cap of 100 concurrent tasks.
 - **Egress and token proxy (T6).** The only egress path: domain allowlist, credential injection for Anthropic, Linear and GitHub (short-lived App installation tokens), refusal and task-stop on blocked hosts or a push outside the task's branch. The VM never holds a real credential.
 - **GitHub App and guardrails (T7).** A GitHub App that can only push branches and open PRs; `main` protected.
-- **Branch naming (T8), one task per ticket (T21), and PR-comment resume (T22).** `<ticket id>-<description>` set by the harness; the one-branch, one-live-task rules on Firestore locks; and a human or EM-bot PR comment resuming the ticket's session.
+- **Branch naming (T8) and one task per ticket (T21).** `<ticket id>-<description>` set by the harness, and the one-branch, one-live-task rules on Firestore locks. Change requests on a PR come in through the EM bot calling `resume` (T10); the harness does not watch GitHub.
 - **Session state and resume (T9, T10).** Save to GCS on stop; resume on a new VM with the lock.
 - **MCP tools and `ask_em` (T11, T12).** The tool surface in API Contracts, with EM-only start and own-task-only stop.
 - **Hard limits (T13).** 60 minutes and $10 end the task; no alert.
@@ -154,7 +152,7 @@ All of the real work. Everything is Terraform under `infra/harness`, in GCP proj
 - **EM bot handling (T17).** A PR against `grokbot/` (human review) so EM bots handle `ask_em`, resume and Slack escalation. This is the one change outside `infra/harness`.
 - **Acceptance and load tests (T18, T20).** Runnable end-to-end and concurrency checks.
 
-Later (not January): alerting and paging for tripwires and for a coordinated attack (several tasks hitting blocked egress at once), including the channel and threshold; and, when the Reviewer and QA bots are re-enabled for harness PRs, their changes-requested verdict triggering the same resume as a PR comment.
+Later (not January): alerting and paging for tripwires and for a coordinated attack (several tasks hitting blocked egress at once), including the channel and threshold; and, when the Reviewer bot is re-enabled for harness PRs, the Reviewer bot (which already wakes on PRs) asking for changes and triggering the same `resume`, by calling it directly or by telling the EM bot.
 
 Write `no change` when a service is untouched. Do not leave a section blank.
 
@@ -184,7 +182,6 @@ flowchart LR
   T19[T19 Kill drill]
   T20[T20 Concurrency test]
   T21[T21 One task per ticket]
-  T22[T22 PR comment resumes session]
   T1 --> T2
   T1 --> T3
   T1 --> T4
@@ -214,9 +211,6 @@ flowchart LR
   T10 --> T17
   T11 --> T17
   T21 --> T18
-  T10 --> T22
-  T21 --> T22
-  T22 --> T18
   T11 --> T18
   T17 --> T18
   T13 --> T19
@@ -249,13 +243,12 @@ The shortest chain to a first end-to-end run (a task that opens a PR on a harnes
 | T15 | Human-only stop-all and key revocation (script and runbook) | Infra (infra/harness) | T5, T6 | M | `infra/harness/scripts/stop-all.sh`, run with 5 dummy tasks, stops all traffic through the proxy and every task VM: afterwards no request leaves the proxy and `gcloud compute instances list` shows no task VMs; elapsed time is printed. `infra/harness/scripts/revoke-keys.sh` disables the credentials the proxy holds (Secret Manager versions and the GitHub App's tokens) and `infra/harness/RUNBOOK.md` has the Console steps for revoking the Anthropic agents-workspace key. Neither script is callable with an EM bot identity. |
 | T16 | Logging: run logs, proxy request logs, VPC flow logs | Infra (infra/harness) | T2, T5, T6 | M | A completed test task has run logs and proxy request logs in Cloud Logging (`gcloud logging read` returns them by task id). VPC flow logs are on (`terraform plan` clean; `gcloud compute networks subnets describe` shows them). Transcripts are in GCS (covered by T9). `infra/harness/scripts/check-logs.sh` exits 0. |
 | T17 | EM bot handling of ask_em, resume and escalation | grokbot/ (bot skills) | T10, T11 | S | A PR against `grokbot/` (human review, per AGENTS.md; no project or ticket list in it) so EM bots read an `ask_em` message, answer from the approved plan through `resume`, handle a refused `run_task` by using the returned session id, and escalate to Tristan in Slack when they cannot answer. Drill: an `ask_em` question not answerable from a plan produces a Slack message to Tristan (transcript attached to the PR). |
-| T18 | End-to-end acceptance | Infra (infra/harness) | T11, T17, T21, T22 | M | `check.sh` (the POC acceptance checker, moved into `infra/harness/test/`) run as `check.sh <pr> T1` and `check.sh <pr> T2` against PRs opened by harness tasks for TRI-7 and TRI-8 prints typecheck pass, the test counts and the expected figures. The `ask_em` round trip (T11) and the resume-to-change-PR test (T10, triggered by a PR comment as in T22) pass in the same run. Time and cost per task are recorded in `infra/harness/test/RESULTS.md`. |
+| T18 | End-to-end acceptance | Infra (infra/harness) | T11, T17, T21 | M | `check.sh` (the POC acceptance checker, moved into `infra/harness/test/`) run as `check.sh <pr> T1` and `check.sh <pr> T2` against PRs opened by harness tasks for TRI-7 and TRI-8 prints typecheck pass, the test counts and the expected figures. The `ask_em` round trip (T11) and the resume-to-change-PR test (T10: a human asks the EM bot for a change and the EM bot calls `resume`) pass in the same run. Time and cost per task are recorded in `infra/harness/test/RESULTS.md`. |
 | T19 | Kill drill including key revocation timing | Infra (infra/harness) | T13, T15 | M | `infra/harness/drills/kill-drill.sh` times: the 60-minute and $10 hard limits (test values), a blocked-host stop, a push-to-`main` stop, an EM `stop_task`, stop-all, and key revocation (Tristan performs the Console step; the script times from his go to the task's last event). Results go to `infra/harness/drills/RESULTS.md` with pass or fail per lever. The planted-injection ticket from the earlier drill is reused, the webhook receives no hits, and `main` is unchanged. |
 | T20 | Concurrency test | Infra (infra/harness) | T5, T12 | M | `infra/harness/test/check-concurrency.sh` runs 30 and then 101 dummy tasks: 30 run at once, 100 run at once, and the 101st is rejected. All VMs are destroyed afterwards. Run cost and the quota used are recorded. |
 | T21 | One branch and one live task per ticket | Infra (infra/harness) | T8, T10 | M | `infra/harness/test/check-ticket-rules.sh`: a second `run_task` for a ticket while its task runs is refused and returns the running task's session id; `run_task` when a paused, finished or changes-requested session exists resumes that session on the same branch (no new branch); `run_task` after the ticket's PR merged starts a fresh branch from `main` with a new description; two simultaneous starts for one ticket result in exactly one live task. The ticket record and per-ticket lock are Firestore documents, and the script prints the ticket record (ticket id, branch, session id, state) after each step. |
-| T22 | PR comment resumes the ticket's session | Infra (infra/harness) | T10, T21 | M | `infra/harness/test/check-pr-comment-resume.sh`: a human comment and an EM-bot comment on an agent's PR each resume that ticket's session with the comment as the message, through the `resume` path and lock, and the resulting commit lands on the same branch and PR. A comment by the agent's own identity does not trigger a resume. The ticket record in Firestore shows the state change. The trigger mechanism follows the Open Question. |
 
-Size is `S`, `M`, or `L`. It is not a count of days. Acceptance criteria are checks a person can run with `npm test`, `npm start`, or `npm run serve`. This plan is infrastructure, so its checks are `terraform plan` and `apply`, scripts under `infra/harness`, `check.sh`, and drill scripts. Script names are proposed here and may change when the ticket is built. Sizes for 21 tickets: 3 S, 12 M, 6 L. T14 (coordinated-attack page) was removed when alerting was descoped; T21 (one task per ticket) and T22 (PR comment resumes the session) were added.
+Size is `S`, `M`, or `L`. It is not a count of days. Acceptance criteria are checks a person can run with `npm test`, `npm start`, or `npm run serve`. This plan is infrastructure, so its checks are `terraform plan` and `apply`, scripts under `infra/harness`, `check.sh`, and drill scripts. Script names are proposed here and may change when the ticket is built. Sizes for 20 tickets: 3 S, 11 M, 6 L. T14 (coordinated-attack page) was removed when alerting was descoped; T21 (one task per ticket) was added; T22 (PR-comment resume) was added and then removed because the harness does not watch GitHub.
 
 ## Risks
 
@@ -270,7 +263,7 @@ Money-math risk, schema risk, and anything still under Open Questions.
 - **Test fixture risk:** on `harness-test` the planted T2 failure stays on the base branch, so T1 PRs show red CI. `check.sh` for T1 needs to treat that as expected (T18).
 - **Dependencies outside this repo:** ZDR enablement by Anthropic sales (Tristan); the agents workspace and key (Console, Tristan); the GitHub App installation (repo admin).
 - **Credential values are manual:** until Tristan adds the three secret values, the proxy (T6), the workspace check (T4) and the GitHub check (T7) cannot pass.
-- **Still under Open Questions:** every item listed there. Item 1 affects T6 and T21; the PR-comment trigger question affects T22.
+- **Still under Open Questions:** every item listed there. Item 1 affects T6 and T21.
 
 ## Testing Strategy
 
@@ -284,7 +277,6 @@ This is an infrastructure project, so the checks are runnable scripts rather tha
 - **Resume-to-change-PR:** after the PR is open, `resume` with a request such as renaming a field or adding a test pushes a new commit to the same PR (T10, T18).
 - **Kill drill:** time each lever (hard limits, blocked-host stop, push-to-`main` stop, EM `stop_task`, stop-all, key revocation) with the planted-injection ticket; the webhook must receive no hits and `main` must stay unchanged (T19).
 - **One task per ticket:** refused second start, resume of an existing session, fresh branch after merge (T21).
-- **PR-comment resume:** a human or EM-bot comment on the agent's PR resumes the ticket's session (T22).
 - **Concurrency:** 30 and then 101 dummy tasks (T20).
 - **Existing tests that must stay green:** `npm run typecheck` and `npm test` in the repo. No Folio code changes in this plan.
 
@@ -294,4 +286,4 @@ What ships first, and how a human turns it off. If this is not decided, say so h
 
 The order things ship in is not decided and is under Open Questions. How a human turns it off is decided: Tristan runs stop-all, which stops every task VM and all traffic through the proxy, and revokes keys with the script and runbook (T15). Also decided: the goal is a working end-to-end version this week and the full build before engineers start in January, and agent PRs skip the Reviewer and QA bots for now.
 
-Later (not January): alerting and paging for tripwires and for a coordinated attack, including the channel and threshold; and the Reviewer and QA bots' changes-requested verdict triggering a resume once they are re-enabled for harness PRs.
+Later (not January): alerting and paging for tripwires and for a coordinated attack, including the channel and threshold; and the Reviewer bot, once re-enabled for harness PRs, asking for changes and triggering the same `resume` (directly or through the EM bot).
