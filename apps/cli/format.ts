@@ -1,11 +1,11 @@
 import type { Decimal } from "../../services/portfolio/index.js";
 
 export function formatMoney(value: Decimal, options?: { signed?: boolean }): string {
-  // Half-up to whole cents.
-  const rounded = value.times(100).plus(0.5).floor().div(100);
-  const negative = rounded.isNeg() && !rounded.isZero();
-  const positive = Boolean(options?.signed) && rounded.gt(0);
-  const [whole, fraction] = rounded.abs().toFixed(2).split(".");
+  // Half away from zero to whole cents: round the magnitude, then apply the sign.
+  const magnitude = value.abs().times(100).plus(0.5).floor().div(100);
+  const negative = value.isNeg() && !magnitude.isZero();
+  const positive = Boolean(options?.signed) && !value.isNeg() && magnitude.gt(0);
+  const [whole, fraction] = magnitude.toFixed(2).split(".");
   const withCommas = (whole ?? "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const sign = negative ? "-" : positive ? "+" : "";
   return `${sign}$${withCommas}.${fraction ?? "00"}`;
