@@ -41,7 +41,9 @@ BASE=main
 EXPECTED_PERMISSIONS='{"contents":"write","metadata":"read","pull_requests":"write"}'
 # Messages GitHub returns when branch protection or a ruleset refuses a push or merge.
 PUSH_REJECTED_RE='GH006|GH013|protected branch|rule violation'
-MERGE_REJECTED_RE='review|protected|rule|status check'
+# Merge examples: "At least 1 approving review is required", "Review required",
+# "New changes require approval from someone other than the last pusher."
+MERGE_REJECTED_RE='approv|review|protected|rule|status check'
 
 usage() {
   echo "usage: $0 [--key-file PATH]   (GITHUB_APP_ID must be set)" >&2

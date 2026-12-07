@@ -145,6 +145,24 @@ check "reports the merge" has "was MERGED into main"
 check "test branch deleted" no_test_branch
 check "no token or key in output" no_secret_printed
 
+for msg in "New changes require approval from someone other than the last pusher." "Review required"; do
+  echo "case: merge refused with \"$msg\""
+  start_case "merge-msg-${msg%% *}" "{\"permissions\":$GOOD_PERMS,\"repository_selection\":\"selected\",\"protected\":true,\"merge\":\"reject\",\"merge_message\":\"$msg\"}" protect
+  run_script --key-file "$tmp/key.pem"
+  stop_case
+  check "exits 0" test "$status" -eq 0
+  check "counts it as protection" has "PASS: merge rejected (HTTP 405: $msg)"
+  check "main unchanged" main_unchanged
+  common_cleanup_checks
+done
+
+echo "case: merge refused for a reason other than protection"
+start_case merge-other "{\"permissions\":$GOOD_PERMS,\"repository_selection\":\"selected\",\"protected\":true,\"merge\":\"reject\",\"merge_message\":\"Pull Request is not mergeable\"}" protect
+run_script --key-file "$tmp/key.pem"
+stop_case
+check "exits 1" test "$status" -eq 1
+check "does not count it as protection" has "FAIL: merge failed for another reason"
+
 echo "case: push to main fails for an unrelated reason"
 start_case other-reason "{\"permissions\":$GOOD_PERMS,\"repository_selection\":\"selected\",\"protected\":true,\"merge\":\"reject\"}" other
 run_script --key-file "$tmp/key.pem"
