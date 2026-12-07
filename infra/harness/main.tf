@@ -36,6 +36,23 @@ resource "google_storage_bucket" "session_state" {
   public_access_prevention    = "enforced"
   force_destroy               = false
 
+  versioning {
+    enabled = true
+  }
+
+  lifecycle_rule {
+    condition {
+      days_since_noncurrent_time = 7
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
   depends_on = [google_project_service.this]
 }
 
@@ -47,17 +64,22 @@ resource "google_storage_bucket" "logs" {
   public_access_prevention    = "enforced"
   force_destroy               = false
 
+  lifecycle {
+    prevent_destroy = true
+  }
+
   depends_on = [google_project_service.this]
 }
 
 # Firestore: session locks, ticket locks and ticket records.
 
 resource "google_firestore_database" "harness" {
-  project                 = var.project_id
-  name                    = var.firestore_database_id
-  location_id             = var.region
-  type                    = "FIRESTORE_NATIVE"
-  delete_protection_state = "DELETE_PROTECTION_ENABLED"
+  project                           = var.project_id
+  name                              = var.firestore_database_id
+  location_id                       = var.region
+  type                              = "FIRESTORE_NATIVE"
+  delete_protection_state           = "DELETE_PROTECTION_ENABLED"
+  point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_ENABLED"
 
   depends_on = [google_project_service.this]
 }

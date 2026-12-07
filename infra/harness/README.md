@@ -9,9 +9,9 @@ All in project `spaces-poc-513618` by default (`var.project_id`).
 | Resource | Name | Notes |
 | --- | --- | --- |
 | Project APIs | Cloud Resource Manager, Compute Engine, Firestore, IAM, Secret Manager, Cloud Storage | `disable_on_destroy = false`. Compute Engine is enabled so `scripts/check-quotas.sh` can read quotas. |
-| GCS bucket | `<project>-harness-session-state` | Saved session state. The 30-day lifecycle is added by T9. |
-| GCS bucket | `<project>-harness-logs` | Logs. Retention is an open question in the plan. |
-| Firestore database | `harness` (`var.firestore_database_id`), Native mode | Session locks, ticket locks and ticket records. Delete protection on. |
+| GCS bucket | `<project>-harness-session-state` | Saved session state. Object versioning on; noncurrent versions are deleted after 7 days. The 30-day lifecycle is added by T9. `prevent_destroy`. |
+| GCS bucket | `<project>-harness-logs` | Logs. Retention is an open question in the plan. `prevent_destroy`. |
+| Firestore database | `harness` (`var.firestore_database_id`), Native mode | Session locks, ticket locks and ticket records. Delete protection and point-in-time recovery on. |
 | Secret Manager secrets | `harness-github-app-private-key`, `harness-anthropic-api-key`, `harness-linear-api-key` | Containers only. No versions and no values in code or state. |
 | Service account | `harness-proxy` | `roles/secretmanager.secretAccessor` on each of the three secrets, nothing else. |
 | Service account | `harness-task-vm` | No roles. Must never hold `secretAccessor`. |
@@ -107,4 +107,4 @@ terraform -chdir=infra/harness plan     # expect: No changes.
 
 ## Destroying
 
-The buckets have `force_destroy = false`, so `terraform destroy` fails on a bucket that still holds objects. The Firestore database keeps the provider's default `deletion_policy = "ABANDON"` and has delete protection on, so `destroy` only removes it from state and the database and its documents stay in the project. Disabling APIs on destroy is off.
+Both buckets have `lifecycle { prevent_destroy = true }`, so any plan that would destroy or replace them (including `terraform destroy`) fails with an error. Removing a bucket means deleting that block in a reviewed change first. They also have `force_destroy = false`, so even then the delete fails while the bucket holds objects (on the session-state bucket that includes noncurrent versions). The Firestore database keeps the provider's default `deletion_policy = "ABANDON"` and has delete protection on, so `destroy` only removes it from state and the database and its documents stay in the project. Disabling APIs on destroy is off.
