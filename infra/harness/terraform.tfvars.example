@@ -2,3 +2,7 @@
 # Never put a secret value in this file.
 # project_id = "spaces-poc-513618"
 # region     = "us-central1"
+
+# One anthropic-key-<slug> secret per developer (see RUNBOOK.md). Adding or removing
+# a slug here is how a developer's secret is created or deleted.
+# anthropic_key_people = ["alice", "bob"]

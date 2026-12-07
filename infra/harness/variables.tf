@@ -15,3 +15,14 @@ variable "firestore_database_id" {
   type        = string
   default     = "harness"
 }
+
+variable "anthropic_key_people" {
+  description = "Developer slugs. Each gets a Secret Manager secret anthropic-key-<slug> that only the proxy's service account can read. Removing a slug deletes that secret and all its versions. See RUNBOOK.md."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for p in var.anthropic_key_people : can(regex("^[a-z0-9]([a-z0-9-]{0,48}[a-z0-9])?$", p))])
+    error_message = "Each slug must be 1-50 characters of lowercase letters, digits and hyphens, and start and end with a letter or digit."
+  }
+}

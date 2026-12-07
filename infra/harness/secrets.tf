@@ -1,9 +1,9 @@
 locals {
   # Containers only. Values are added by hand after apply and must never appear in
   # code or Terraform state, so there is no google_secret_manager_secret_version here.
+  # Anthropic keys are per developer; see anthropic.tf.
   secrets = {
     github_app_private_key = "harness-github-app-private-key"
-    anthropic_api_key      = "harness-anthropic-api-key"
     linear_api_key         = "harness-linear-api-key"
   }
 }

@@ -2,7 +2,8 @@
 # Lists the roles of each harness service account and enforces the T1 IAM rules:
 #   - no harness service account holds a basic role (Owner, Editor, Viewer);
 #   - only the proxy's service account holds secretmanager.secretAccessor,
-#     project-wide or on any harness secret;
+#     project-wide or on any harness secret (the fixed harness-* secrets and every
+#     per-developer anthropic-key-* secret);
 #   - the task-VM service account holds no secretAccessor at all.
 # Exits non-zero on any violation. Reads IAM policies only; never reads secret values.
 #
@@ -17,7 +18,6 @@ PROXY_SA="${PROXY_SA:-harness-proxy@${PROJECT_ID}.iam.gserviceaccount.com}"
 TASK_VM_SA="${TASK_VM_SA:-harness-task-vm@${PROJECT_ID}.iam.gserviceaccount.com}"
 SECRETS=(
   harness-github-app-private-key
-  harness-anthropic-api-key
   harness-linear-api-key
 )
 BASIC_ROLES='["roles/owner","roles/editor","roles/viewer"]'
@@ -39,6 +39,13 @@ for required in "$PROXY_SA" "$TASK_VM_SA"; do
     fail "service account $required not found"
   fi
 done
+
+mapfile -t anthropic_secrets < <(
+  gcloud secrets list --project "$PROJECT_ID" \
+    --filter='name ~ /secrets/anthropic-key-[^/]+$' --format='value(name.basename())' | sort
+)
+SECRETS+=("${anthropic_secrets[@]}")
+echo "Per-developer Anthropic key secrets: ${#anthropic_secrets[@]}"
 
 project_policy="$(gcloud projects get-iam-policy "$PROJECT_ID" --format=json)"
 
