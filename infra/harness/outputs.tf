@@ -26,3 +26,20 @@ output "proxy_service_account" {
 output "task_vm_service_account" {
   value = google_service_account.task_vm.email
 }
+
+output "network" {
+  value = google_compute_network.harness.name
+}
+
+output "task_subnet" {
+  value = google_compute_subnetwork.tasks.name
+}
+
+output "proxy_subnet" {
+  value = google_compute_subnetwork.proxy.name
+}
+
+output "proxy_nat_ip" {
+  description = "Static IP the proxy's internet egress leaves from (Cloud NAT)."
+  value       = google_compute_address.proxy_nat.address
+}
