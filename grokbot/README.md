@@ -8,7 +8,7 @@ Bots are defined in code in this folder.
 
 This repo is the source of truth for bot descriptions and skills. On every merge to `main`, a sync routine overwrites the live bots from `grokbot/bots/` and `grokbot/skills/`. A nightly drift check restores the repo version and reports any differences. An open pull request is not live. Bot memory may evolve; that is state. Durable rules belong here. A bot never edits its own profile, description, title, or skills, or another bot's, in place. It opens a pull request against `grokbot/` for a human to review. Do not edit a bot file to record that a project started.
 
-`projects.md` and `plans/` are the changing state: which project exists, the lead EM, the consulted EMs, the status, and the plan link. Update them with a pull request. Copy `plans/_template.md` when a lead EM writes a plan.
+`projects.md` and `plans/` are the changing state: which project exists, the lead EM, the consulted EMs, the status, the plan link, and an optional Slack channel. Update them with a pull request. Copy `plans/_template.md` when a lead EM writes a plan.
 
 | Path | What it is |
 | --- | --- |
