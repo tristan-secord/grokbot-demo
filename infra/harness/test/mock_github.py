@@ -7,8 +7,9 @@ installation token this mock issued. Behaviour comes from a JSON scenario file:
   permissions           installation permissions object
   repository_selection  "selected" or "all"
   protected             what GET /repos/{o}/{r}/branches/main reports
-  merge                 "reject" (405, approval required) or "allow" (200)
-  merge_message         optional message for the 405 (default: the approving-review one)
+
+There is no merge endpoint: a merge call gets 404 and shows up in the log. Branch
+protection is read with gh, which the test stubs from the same scenario file.
 
 Every request is appended to --log as "METHOD PATH". Pull request and branch
 operations act on the bare git repository given by --git-dir.
@@ -124,16 +125,6 @@ class Handler(BaseHTTPRequestHandler):
             number = len(self.pulls) + 1
             self.pulls[number] = {"state": "open", "sha": head.stdout.strip()}
             return self.reply(201, {"number": number, "html_url": f"https://example.invalid/pull/{number}"})
-
-        m = re.fullmatch(r"/repos/[^/]+/[^/]+/pulls/(\d+)/merge", path)
-        if method == "PUT" and m:
-            if scenario["merge"] == "reject":
-                message = scenario.get(
-                    "merge_message", "At least 1 approving review is required by reviewers with write access."
-                )
-                return self.reply(405, {"message": message})
-            self.pulls[int(m.group(1))]["state"] = "merged"
-            return self.reply(200, {"merged": True})
 
         m = re.fullmatch(r"/repos/[^/]+/[^/]+/pulls/(\d+)", path)
         if method == "PATCH" and m:
