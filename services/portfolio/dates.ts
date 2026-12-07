@@ -38,3 +38,16 @@ export function shiftISODate(isoDate: string, days: number): string {
   const dayText = shifted.getUTCDate().toString().padStart(2, "0");
   return `${yearText}-${monthText}-${dayText}`;
 }
+
+/** Whole calendar days from `from` to `to`, both YYYY-MM-DD. Negative when `to` is earlier. */
+export function daysBetweenISODates(from: string, to: string): number {
+  const toUtc = (value: string, label: string): number => {
+    const validated = assertISODate(value, label);
+    return Date.UTC(
+      Number(validated.slice(0, 4)),
+      Number(validated.slice(5, 7)) - 1,
+      Number(validated.slice(8, 10)),
+    );
+  };
+  return Math.round((toUtc(to, "to") - toUtc(from, "from")) / 86_400_000);
+}

@@ -44,4 +44,29 @@ describe("HTTP API", () => {
       await close(server);
     }
   });
+
+  it("reports price age in whole days on positions and bySymbol", async () => {
+    type Row = { symbol: string; priceAsOf: string | null; priceAgeDays: number | null };
+    type Body = { positions: Row[]; bySymbol: Row[] };
+    const server = createApiServer();
+    const port = await listen(server);
+    try {
+      const current = (await (await fetch(`http://127.0.0.1:${port}/positions`)).json()) as Body;
+      for (const row of [...current.positions, ...current.bySymbol]) {
+        if (row.priceAsOf !== null) expect(row.priceAgeDays).toBe(0);
+      }
+      expect(current.positions.length).toBeGreaterThan(0);
+
+      const stale = (await (await fetch(`http://127.0.0.1:${port}/positions?asOf=2026-11-29`)).json()) as Body;
+      const expected: Record<string, number> = { NVDA: 87, AAPL: 89, MSFT: 89, VTI: 89, JNJ: 89 };
+      for (const rows of [stale.positions, stale.bySymbol]) {
+        for (const [symbol, age] of Object.entries(expected)) {
+          const row = rows.find((candidate) => candidate.symbol === symbol);
+          expect(row?.priceAgeDays, `${symbol} priceAgeDays`).toBe(age);
+        }
+      }
+    } finally {
+      await close(server);
+    }
+  });
 });

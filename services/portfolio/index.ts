@@ -19,5 +19,5 @@ export {
   PortfolioError,
   ValidationError,
 } from "./errors.js";
-export { assertISODate, shiftISODate } from "./dates.js";
+export { assertISODate, daysBetweenISODates, shiftISODate } from "./dates.js";
 export { DEMO_AS_OF, demoAccounts, demoTrades, loadDemoBook } from "./demoBook.js";
