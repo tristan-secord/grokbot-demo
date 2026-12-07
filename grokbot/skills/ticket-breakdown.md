@@ -2,6 +2,8 @@
 
 Use this only after the human has approved a plan in `grokbot/plans/`. You are the lead EM. You still do not write product code. Read the plan for scope. Do not add a project name that is not in that file.
 
+Design-gated UI tickets go through `design-breakdown.md`. The flow is: Design ticket Done -> engineering ticket moves Design Blocked -> Ready For Breakdown -> lead EM runs design-breakdown -> sub-issues to Todo -> coding agents.
+
 ## Create the tickets
 
 1. One Linear ticket per row in the plan's ticket table. Title, service, size, and acceptance criteria are copied from the plan. Do not add scope.
