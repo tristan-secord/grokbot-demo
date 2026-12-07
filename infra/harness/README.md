@@ -15,11 +15,12 @@ One Terraform root module, split by area. Splitting or moving blocks between the
 | `storage.tf` | Session-state and logs buckets. |
 | `firestore.tf` | The harness Firestore database. |
 | `secrets.tf` | Secret Manager containers and the proxy's per-secret `secretAccessor` bindings. |
-| `anthropic.tf` | One `anthropic-key-<person>` secret per developer and the proxy's per-secret `secretAccessor` on each (T4). |
+| `anthropic.tf` | One `anthropic-key-<person>` secret per developer, the proxy's per-secret `secretAccessor` on each, and each developer's `secretVersionAdder` on their own (T4). |
+| `developers.auto.tfvars` | The committed developer list, `anthropic_key_people` (slug => `user:<Google account>`). Changes go through a PR. |
 | `iam.tf` | Service accounts (`harness-proxy`, `harness-task-vm`). |
-| `backend.hcl.example`, `terraform.tfvars.example` | Templates for the git-ignored `backend.hcl` and `terraform.tfvars`. |
+| `backend.hcl.example`, `terraform.tfvars.example` | Templates for the git-ignored `backend.hcl` and `terraform.tfvars`. (`developers.auto.tfvars` is the one tracked `*.auto.tfvars`.) |
 | `scripts/` | Post-apply checks: `check-state.sh`, `check-iam.sh`, `check-quotas.sh`, `check-workspace.sh`; and `add-anthropic-key.sh`. |
-| `test/` | Offline tests: `anthropic.tftest.hcl` (mocked provider) and `check-anthropic-scripts.sh` (stubbed `gcloud` and `curl`). |
+| `test/` | Offline tests: `anthropic.tftest.hcl` (mocked provider), `check-anthropic-scripts.sh` (stubbed `gcloud` and `curl`), `check-iam-anthropic.sh` (`check-iam.sh` against fixture policies). |
 | `RUNBOOK.md` | Human steps: Console organization, per-developer workspaces and spend limits, adding and checking keys, offboarding. |
 
 ## What T1 creates
@@ -33,7 +34,7 @@ All in project `spaces-poc-513618` by default (`var.project_id`).
 | GCS bucket | `<project>-harness-logs` | Logs. Retention is an open question in the plan. `prevent_destroy`. |
 | Firestore database | `harness` (`var.firestore_database_id`), Native mode | Session locks, ticket locks and ticket records. Delete protection and point-in-time recovery on. |
 | Secret Manager secrets | `harness-github-app-private-key`, `harness-linear-api-key` | Containers only. No versions and no values in code or state. |
-| Secret Manager secrets (T4, `anthropic.tf`) | `anthropic-key-<person>`, one per slug in `var.anthropic_key_people` | Containers only. Each developer adds their own key; see `RUNBOOK.md`. Default list is empty. |
+| Secret Manager secrets (T4, `anthropic.tf`) | `anthropic-key-<person>`, one per entry in `developers.auto.tfvars` | Containers only. Each developer adds their own key and holds `secretVersionAdder` on their own secret only, with no read access; see `RUNBOOK.md`. |
 | Service account | `harness-proxy` | `roles/secretmanager.secretAccessor` on each of those secrets, granted per secret, nothing else. |
 | Service account | `harness-task-vm` | No roles. Must never hold `secretAccessor`. |
 
@@ -76,6 +77,7 @@ terraform -chdir=infra/harness validate
 terraform -chdir=infra/harness fmt -check -recursive
 terraform -chdir=infra/harness test -test-directory=test   # mocked provider; Terraform 1.11+
 infra/harness/test/check-anthropic-scripts.sh             # stubbed gcloud and curl
+infra/harness/test/check-iam-anthropic.sh                 # check-iam.sh against fixture IAM policies
 shellcheck infra/harness/scripts/*.sh infra/harness/test/*.sh
 ```
 
@@ -86,7 +88,7 @@ terraform -chdir=infra/harness init -backend-config=backend.hcl
 terraform -chdir=infra/harness plan -out=tfplan
 ```
 
-On a clean project the plan shows only creates: the APIs, two buckets, the Firestore database, 2 + N `google_secret_manager_secret` resources (N = number of slugs in `anthropic_key_people`), two service accounts and 2 + N `google_secret_manager_secret_iam_member` bindings. It must show no `google_secret_manager_secret_version`.
+On a clean project the plan shows only creates: the APIs, two buckets, the Firestore database, 2 + N `google_secret_manager_secret` resources (N = number of developers in `developers.auto.tfvars`), two service accounts and 2 + 2N `google_secret_manager_secret_iam_member` bindings (proxy accessor on every secret, plus each developer's versionAdder on their own). It must show no `google_secret_manager_secret_version`.
 
 ```bash
 terraform -chdir=infra/harness apply tfplan
@@ -109,7 +111,7 @@ terraform -chdir=infra/harness plan     # expect: No changes.
    infra/harness/scripts/check-iam.sh [PROJECT_ID]
    ```
 
-   Lists every `harness-*` service account's roles (project-level and on each harness secret). Exits non-zero if any of them holds Owner, Editor or Viewer, if anyone other than `harness-proxy` holds `secretAccessor` (project-wide or on a harness secret), if the proxy lacks it on any harness secret (the two fixed ones and every `anthropic-key-*` secret), or if `harness-task-vm` holds it. Bindings inherited from a folder or organization are not inspected.
+   Lists every `harness-*` service account's roles (project-level and on each harness secret). Exits non-zero if any of them holds Owner, Editor or Viewer, if anyone other than `harness-proxy` holds `secretAccessor` (project-wide or on a harness secret), if the proxy lacks it on any harness secret (the two fixed ones and every `anthropic-key-*` secret), or if `harness-task-vm` holds it. For the `anthropic-key-*` secrets it also reads `developers.auto.tfvars` and fails unless the secrets match the list one to one, each secret has exactly the proxy's `secretAccessor` and its own developer's `secretVersionAdder`, and no listed developer holds anything on another harness secret or any `roles/secretmanager.*` role project-wide. Bindings inherited from a folder or organization are not inspected.
 
 3. **Quotas against the 100-VM cap:**
 

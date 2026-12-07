@@ -4,14 +4,21 @@
 #   - only the proxy's service account holds secretmanager.secretAccessor,
 #     project-wide or on any harness secret (the fixed harness-* secrets and every
 #     per-developer anthropic-key-* secret);
-#   - the task-VM service account holds no secretAccessor at all.
+#   - the task-VM service account holds no secretAccessor at all;
+#   - the anthropic-key-* secrets match developers.auto.tfvars one to one, and each
+#     holds exactly two bindings: secretAccessor for the proxy and secretVersionAdder
+#     for its own developer;
+#   - a listed developer holds nothing on any other harness secret and no
+#     roles/secretmanager.* role project-wide.
 # Exits non-zero on any violation. Reads IAM policies only; never reads secret values.
 #
 # Usage: scripts/check-iam.sh [PROJECT_ID]
+# Env:   DEVELOPERS_FILE (default: developers.auto.tfvars next to this folder)
 # Requires: gcloud (authenticated), jq.
 # Inherited folder or organization bindings are not inspected.
 
 set -euo pipefail
+export LC_ALL=C
 
 PROJECT_ID="${1:-${PROJECT_ID:-spaces-poc-513618}}"
 PROXY_SA="${PROXY_SA:-harness-proxy@${PROJECT_ID}.iam.gserviceaccount.com}"
@@ -22,12 +29,29 @@ SECRETS=(
 )
 BASIC_ROLES='["roles/owner","roles/editor","roles/viewer"]'
 ACCESSOR_ROLE="roles/secretmanager.secretAccessor"
+ADDER_ROLE="roles/secretmanager.secretVersionAdder"
+DEVELOPERS_FILE="${DEVELOPERS_FILE:-$(dirname "$0")/../developers.auto.tfvars}"
 
 failures=0
 fail() {
   echo "FAIL: $*"
   failures=$((failures + 1))
 }
+
+# slug = "user:..." lines inside anthropic_key_people; comment lines are skipped.
+declare -A developer_member
+if [[ -r "$DEVELOPERS_FILE" ]]; then
+  while IFS=$'\t' read -r slug member; do
+    developer_member[$slug]="$member"
+  done < <(sed -E 's/#.*$//' "$DEVELOPERS_FILE" |
+    sed -nE 's/^[[:space:]]*"?([a-z0-9-]+)"?[[:space:]]*=[[:space:]]*"([^"]*)".*$/\1\t\2/p')
+else
+  fail "cannot read $DEVELOPERS_FILE"
+fi
+for slug in "${!developer_member[@]}"; do
+  [[ "${developer_member[$slug]}" =~ ^user:[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] ||
+    fail "developer $slug has no Google account in $DEVELOPERS_FILE (placeholder?)"
+done
 
 mapfile -t harness_sas < <(
   gcloud iam service-accounts list --project "$PROJECT_ID" \
@@ -121,6 +145,50 @@ if [[ "$task_vm_access" -eq 0 ]]; then
 else
   fail "task-VM service account $TASK_VM_SA holds $ACCESSOR_ROLE"
 fi
+
+lc() { tr '[:upper:]' '[:lower:]'; }
+bindings_in() { # policy -> "role member" lines, members lowercased
+  jq -r '.bindings[]? | .role as $r | .members[] | "\($r) \(. | ascii_downcase)"' <<<"$1" | sort -u
+}
+
+echo
+echo "== Per-developer Anthropic key secrets (from $(basename "$DEVELOPERS_FILE"): ${#developer_member[@]} developer(s))"
+for slug in "${!developer_member[@]}"; do
+  printf '%s\n' "${anthropic_secrets[@]}" | grep -qx "anthropic-key-$slug" ||
+    fail "developer $slug is listed but anthropic-key-$slug does not exist (not applied?)"
+done
+for secret in "${anthropic_secrets[@]}"; do
+  slug="${secret#anthropic-key-}"
+  echo "  $secret:"
+  bindings_in "${secret_policies[$secret]}" | sed 's/^/    /'
+  if [[ -z "${developer_member[$slug]:-}" ]]; then
+    fail "$secret exists but $slug is not in $(basename "$DEVELOPERS_FILE")"
+    continue
+  fi
+  expected="$(printf '%s %s\n%s %s\n' \
+    "$ACCESSOR_ROLE" "$(lc <<<"serviceAccount:$PROXY_SA")" \
+    "$ADDER_ROLE" "$(lc <<<"${developer_member[$slug]}")" | sort -u)"
+  actual="$(bindings_in "${secret_policies[$secret]}")"
+  while read -r line; do
+    [[ -n "$line" ]] && fail "$secret is missing binding: $line"
+  done < <(comm -23 <(echo "$expected") <(echo "$actual"))
+  while read -r line; do
+    [[ -n "$line" ]] && fail "$secret has an unexpected binding: $line"
+  done < <(comm -13 <(echo "$expected") <(echo "$actual"))
+done
+
+for slug in "${!developer_member[@]}"; do
+  member="$(lc <<<"${developer_member[$slug]}")"
+  for secret in "${SECRETS[@]}"; do
+    [[ "$secret" == "anthropic-key-$slug" ]] && continue
+    while read -r role; do
+      [[ -n "$role" ]] && fail "developer $slug ($member) holds $role on $secret"
+    done < <(bindings_in "${secret_policies[$secret]}" | awk -v m="$member" '$2 == m { print $1 }')
+  done
+  while read -r role; do
+    [[ -n "$role" ]] && fail "developer $slug ($member) holds $role project-wide"
+  done < <(bindings_in "$project_policy" | awk -v m="$member" '$2 == m && $1 ~ /^roles\/secretmanager\./ { print $1 }')
+done
 
 echo
 if [[ "$failures" -gt 0 ]]; then

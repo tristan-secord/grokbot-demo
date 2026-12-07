@@ -11,7 +11,8 @@
 #        scripts/add-anthropic-key.sh alice ~/key.txt
 #        pbpaste | scripts/add-anthropic-key.sh alice
 # Env:   PROJECT_ID (default spaces-poc-513618)
-# Requires: gcloud, authenticated as a principal that can add versions to the secret.
+# Requires: gcloud, signed in as the developer's account from developers.auto.tfvars
+#   (secretVersionAdder on their own secret only) or, as a fallback, a project owner.
 # Exit codes: 0 added; 1 gcloud failed; 2 bad usage or bad input.
 
 set -euo pipefail
