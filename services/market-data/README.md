@@ -1,7 +1,5 @@
 # Market data
 
-Owner: **Market Data EM** (`market-data-em`).
-
 Fixture prices and headlines for the sample book. Nothing in this service calls the network. A later live feed should implement `PriceProvider` or `NewsProvider` and be passed in by the app.
 
 Quotes, calendar dates, and valuation errors belong to Portfolio. This service imports them from `services/portfolio/index.ts`.

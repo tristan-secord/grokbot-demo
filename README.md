@@ -93,17 +93,17 @@ news (NewsProvider) -----> signal rules ---------> digest
                                          (template now, model later)
 ```
 
-| Path | Owner | Role |
-| --- | --- | --- |
-| `services/portfolio/` | Portfolio EM | Trades, average cost, positions, and the read-only cost-basis API |
-| `services/market-data/` | Market Data EM | Fixture prices, headlines, and `dailyCloseChange` |
-| `services/alerts/` | Alerts EM | Empty Position Alerts stub |
-| `apps/cli/signals/rules.ts` |  | Threshold rules |
-| `apps/cli/signals/digest.ts` |  | Markdown digest |
-| `apps/cli/signals/summarizer.ts` |  | Summary seam |
-| `apps/cli/service.ts` |  | Wires a book to providers, signals, and the digest |
-| `apps/cli/cli.ts` |  | `digest`, `positions`, and `pnl` |
-| `apps/api/server.ts` |  | `GET /health` and `GET /positions` |
+| Path | Role |
+| --- | --- |
+| `services/portfolio/` | Trades, average cost, positions, and the read-only cost-basis API |
+| `services/market-data/` | Fixture prices, headlines, and `dailyCloseChange` |
+| `services/alerts/` | Empty Position Alerts stub |
+| `apps/cli/signals/rules.ts` | Threshold rules |
+| `apps/cli/signals/digest.ts` | Markdown digest |
+| `apps/cli/signals/summarizer.ts` | Summary seam |
+| `apps/cli/service.ts` | Wires a book to providers, signals, and the digest |
+| `apps/cli/cli.ts` | `digest`, `positions`, and `pnl` |
+| `apps/api/server.ts` | `GET /health` and `GET /positions` |
 
 A live price or news feed is a new class that implements the provider interface. Pass it to `buildSnapshot` or `buildDailyDigest`. Keep fixture data free of secrets.
 
@@ -147,19 +147,19 @@ GitHub Actions (`.github/workflows/ci.yml`) runs `npm run typecheck` and `npm te
 ## Layout
 
 ```text
-services/portfolio/     trades, positions, average-cost P&L (Portfolio EM)
-services/market-data/   fixture prices and headlines (Market Data EM)
-services/alerts/        Position Alerts stub (Alerts EM)
+services/portfolio/     trades, positions, average-cost P&L
+services/market-data/   fixture prices and headlines
+services/alerts/        Position Alerts stub
 apps/cli/               digest, positions, and pnl commands
 apps/api/               GET /health and GET /positions
 test/                   unit tests, invariant checks, and the boundary check
 ```
 
-Each service README names its owner and its public exports. A service may import another service only from that service's `index.ts`. Apps follow the same rule. The ledger in `services/portfolio/averageCost.ts` is internal.
+Each service README names its public exports. A service may import another service only from that service's `index.ts`. Apps follow the same rule. The ledger in `services/portfolio/averageCost.ts` is internal.
 
-## Grok Bot
+## Agents
 
-Bot definitions and skills live in `grokbot/bots/` and `grokbot/skills/`. That repo copy is the source of truth. A sync routine overwrites live bot descriptions and skills from it on every merge to `main`, and a nightly drift check restores the repo version. Current projects live in `grokbot/projects.md` and `grokbot/plans/`. Coding agents follow `AGENTS.md`. The pull request template is `.github/pull_request_template.md`.
+Coding agents follow `AGENTS.md`. The pull request template is `.github/pull_request_template.md`.
 
 ## Outside this version
 

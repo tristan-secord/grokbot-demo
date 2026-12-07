@@ -1,5 +1,3 @@
 # `*` does not match across a slash, so the `**` lines cover nested files.
 services/* @tristan-secord
 services/** @tristan-secord
-grokbot/* @tristan-secord
-grokbot/** @tristan-secord

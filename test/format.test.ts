@@ -13,6 +13,14 @@ describe("formatting", () => {
     expect(formatMoney(D("0"), { signed: true })).toBe("$0.00");
   });
 
+  it("rounds losses the same way as gains", () => {
+    expect(formatMoney(D("2.345"))).toBe("$2.35");
+    expect(formatMoney(D("-2.345"))).toBe("-$2.35");
+    expect(formatMoney(D("-0.005"))).toBe("-$0.01");
+    expect(formatMoney(D("-1234.565"), { signed: true })).toBe("-$1,234.57");
+    expect(formatMoney(D("-2.344"))).toBe("-$2.34");
+  });
+
   it("formats quantities and percents", () => {
     expect(formatQuantity(D("100"))).toBe("100");
     expect(formatQuantity(D("1.50"))).toBe("1.5");

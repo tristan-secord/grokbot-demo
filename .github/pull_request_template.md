@@ -1,14 +1,12 @@
 ## Ticket
 
-<!-- Linear link. Write "none" only for a plan pull request or a bot-config change. -->
+<!-- Linear issue link. -->
 
 ## Summary
 
 ## Open questions / answers
 
-<!-- None. — or a list.
-     Question, who was asked (lead EM or human), and the answer once it exists.
-     Do not guess. If you are unsure, stop and ask the lead EM. -->
+<!-- None. — or a list of questions and the answers you were given. Do not guess. -->
 
 ## Test plan
 

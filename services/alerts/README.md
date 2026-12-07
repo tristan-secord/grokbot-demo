@@ -1,7 +1,5 @@
 # Alerts
 
-Owner: **Alerts EM** (`alerts-em`).
-
 Status: **not implemented**. `services/alerts/index.ts` exports `ALERTS_STATUS = "planned"` and nothing else.
 
 ## Planned service: Position Alerts
@@ -17,4 +15,4 @@ The shape below is a sketch, not a contract:
 
 The digest rules that already ship (take profit at +20%, review a loss at −15%, concentration at 40%) stay in `apps/cli`. They are not this service.
 
-Do not add implementation here until a human approves a plan. The planning steps are `grokbot/skills/feature-planning.md`. Which EM leads a project is recorded in `grokbot/projects.md`, not in a bot file.
+Do not add implementation here until a human approves a plan.

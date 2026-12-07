@@ -1,7 +1,5 @@
 # Portfolio
 
-Owner: **Portfolio EM** (`portfolio-em`).
-
 Trades, positions, and average-cost profit and loss. Callers pass a book and quotes in. The service returns a snapshot. It does not fetch prices, send alerts, or store trades.
 
 Money rules live in the root README. Do not change the arithmetic without a human decision.
