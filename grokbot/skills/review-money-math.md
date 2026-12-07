@@ -1,4 +1,11 @@
+---
+name: review-money-math
+description: Check average cost, fees, the P&L identity, rounding, and sample-book totals.
+---
+
 # Review money math
+
+General logic bugs are `review-bugs`. This pass is the money rules. The Reviewer does not approve a money-math diff alone.
 
 Compare the diff to the cost-basis rules in the root README. The identity for each account and symbol is:
 

@@ -1,4 +1,11 @@
+---
+name: review-tests
+description: Check that tests still mean the same thing and that the change is covered.
+---
+
 # Review tests
+
+A wrong result is `review-bugs`. This pass is whether the tests still mean what they meant, and whether the new behavior has a test.
 
 `npm test` and `npm run typecheck` are the bar. Existing tests keep their meaning: same figures, same rejections, same digest signals.
 
