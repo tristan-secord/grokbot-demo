@@ -22,6 +22,28 @@ export function assertISODate(value: string, label: string): string {
   return value;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whole calendar days from `priceAsOf` to `asOf`.
+ * Null when the position has no price date.
+ */
+export function priceAgeDays(priceAsOf: string | null, asOf: string): number | null {
+  if (priceAsOf === null) {
+    return null;
+  }
+  const from = utcMidnight(assertISODate(priceAsOf, "priceAsOf"));
+  const to = utcMidnight(assertISODate(asOf, "asOf"));
+  return Math.round((to - from) / DAY_MS);
+}
+
+function utcMidnight(isoDate: string): number {
+  const year = Number(isoDate.slice(0, 4));
+  const month = Number(isoDate.slice(5, 7));
+  const day = Number(isoDate.slice(8, 10));
+  return Date.UTC(year, month - 1, day);
+}
+
 /** Shift a validated YYYY-MM-DD date by a whole number of calendar days. */
 export function shiftISODate(isoDate: string, days: number): string {
   if (!Number.isInteger(days)) {

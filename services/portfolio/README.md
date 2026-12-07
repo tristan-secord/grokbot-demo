@@ -22,7 +22,7 @@ Also exported from the index, still read-only:
 | --- | --- |
 | `loadDemoBook`, `DEMO_AS_OF`, `demoAccounts`, `demoTrades` | Sample accounts and trades. Prices are not included. |
 | `D`, `Decimal` | Decimal values. Money is not a JavaScript number. |
-| `assertISODate`, `shiftISODate` | `YYYY-MM-DD` dates. |
+| `assertISODate`, `shiftISODate`, `priceAgeDays` | `YYYY-MM-DD` dates. `priceAgeDays` is the whole calendar days from a price date to the valuation date, or null when there is no price date. |
 | `PortfolioError`, `ValidationError`, `InsufficientSharesError`, `NoPriceError` | Failures from validation and valuation. |
 
 `applyTrade` stays inside this service. It is not a write API and it is not exported.
