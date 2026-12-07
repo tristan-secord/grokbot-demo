@@ -1,0 +1,167 @@
+# AI Agent Harness: runbook
+
+Steps a human does by hand. Infrastructure that Terraform manages is in `README.md`.
+
+## GitHub App and guardrails (T7, Linear ENG-7)
+
+Goal: the harness has a GitHub App whose installation tokens can push branches and open pull requests on `tristan-secord/grokbot-demo`, and nothing else; `main` is protected so those tokens can neither push to it nor merge into it. The proxy (T6) will mint the tokens from the App's private key; nothing else holds the key.
+
+Who: Tristan, as the repository admin and a principal that can add Secret Manager versions in `spaces-poc-513618`. Steps 1 to 4 change GitHub settings and a secret; step 5 checks them.
+
+### 1. Create the App
+
+github.com, your avatar, **Settings > Developer settings > GitHub Apps > New GitHub App**.
+
+| Field | Value | Why |
+| --- | --- | --- |
+| GitHub App name | Any unused name | The name only labels the App; commits and PRs show it as `<name>[bot]`. |
+| Homepage URL | `https://github.com/tristan-secord/grokbot-demo` | Required field; not used. |
+| Callback URL, Setup URL | Empty | No user sign-in flow. |
+| Request user authorization (OAuth) during installation | Off | Tokens act as the App, never as a user. |
+| Enable Device Flow | Off | Same reason. |
+| Webhook > Active | Off | The harness does not watch GitHub (plan decision "Changes-requested"). No webhook means no webhook secret to manage and no event stream to expose. |
+| Repository permissions | See the table below. Every permission not listed stays **No access**. | Least privilege. |
+| Organization permissions, Account permissions | All **No access** | The App acts on one repository only. |
+| Subscribe to events | None | No webhook. |
+| Where can this GitHub App be installed? | **Only on this account** | Nobody else can install it and so cause it to receive tokens for other repositories. |
+
+Repository permissions to grant, and only these:
+
+| Permission | Access | Why it is needed | What else it allows (and what limits it) |
+| --- | --- | --- | --- |
+| Contents | Read and write | `git push` over HTTPS needs `contents: write`. Read is needed to fetch and clone. | Pushing to or deleting any branch, creating tags and releases, and merging a pull request through the API. Branch protection on `main` (step 4) blocks pushes and merges to `main`; the proxy (T6) refuses pushes to any branch other than the task's own. See "What this does not block" below. |
+| Pull requests | Read and write | Opening a pull request (`POST /repos/{owner}/{repo}/pulls`) needs `pull_requests: write`. Read only cannot open one. | Commenting on, editing, closing and reviewing pull requests. It cannot merge without `contents: write`, and step 4 blocks merges into `main`. |
+| Metadata | Read-only | Mandatory for every GitHub App; GitHub selects it automatically. | Reading repository metadata (name, branches list, collaborators list). No write. |
+
+Permissions that must stay **No access**, with the reason they matter most:
+
+- **Workflows.** Without it, GitHub rejects any push that adds or changes a file under `.github/workflows/`, so an agent cannot change CI or add a workflow that runs with the repository's secrets.
+- **Administration.** It would let the App change or remove branch protection and repository settings, which would defeat step 4.
+- **Commit statuses, Checks.** They would let the App report a status or check as passing.
+- **Actions, Secrets, Variables, Environments, Deployments, Pages, Webhooks.** Not needed to push a branch or open a pull request; each would widen what a leaked token can do.
+- **Issues, Discussions, Projects.** Not needed. Linear, not GitHub Issues, is the tracker.
+
+Click **Create GitHub App**. On the App's settings page:
+
+1. Note the **App ID** (or the **Client ID**; GitHub accepts either as the JWT issuer). It is not secret. `check-github.sh` reads it from `GITHUB_APP_ID`.
+2. Under **Private keys**, click **Generate a private key**. The browser downloads a `.pem` file. This is the only copy; GitHub keeps only the public half.
+
+### 2. Install the App on the repository
+
+On the App's settings page, **Install App**, choose your account, then **Only select repositories** and pick `tristan-secord/grokbot-demo`. Do not choose **All repositories**: `check-github.sh` fails if the installation covers every repository of the account.
+
+The installation page should list only read access to metadata and read and write access to code and pull requests. Anything more means a permission in step 1 was set by mistake.
+
+### 3. Store the private key in Secret Manager
+
+The container `harness-github-app-private-key` was created empty by T1 (ENG-2). Add the key as a version, reading from the file so the value never appears in shell history, code or Terraform:
+
+```bash
+gcloud secrets versions add harness-github-app-private-key \
+  --project spaces-poc-513618 \
+  --data-file="$HOME/Downloads/<app-name>.<date>.private-key.pem"
+```
+
+Run `check-github.sh` (step 5) first. Once it passes, delete the downloaded file (`shred -u <file>` on Linux, or delete it and empty the Trash on macOS). If a key is needed again, generate a new one in the App settings, add it as a new version, and delete the old key in the App settings.
+
+### 4. Protect `main`
+
+Use a classic branch protection rule; the acceptance check reads `GET /repos/{owner}/{repo}/branches/main/protection`, which reports classic rules only (rulesets are a different endpoint).
+
+**Settings > Branches > Add classic branch protection rule**, branch name pattern `main`:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Require a pull request before merging | On | Every change to `main` goes through a pull request, so `git push` to `main` is rejected for the App (`GH006: Protected branch update failed`). |
+| Require approvals | On, **1** | GitHub does not let a pull request's author approve it, so a pull request the App opens can never reach the count by itself and the App's merge call is rejected (`405 At least 1 approving review is required`). Without this, a pull request with no approvals could be merged by the App. |
+| Dismiss stale pull request approvals when new commits are pushed | On | After you approve a pull request, a new push from the App removes the approval, so it cannot add commits under your approval. |
+| Require approval of the most recent reviewable push | On | The last push must be approved by someone other than the person or App who pushed it. This covers the App pushing to a branch someone else already approved. |
+| Require review from Code Owners | Off (see Open questions on the PR) | Not needed to block the App's own pull requests. |
+| Require status checks to pass before merging | Not part of this ticket | It does not change whether the App can push to or merge into `main`. |
+| Require conversation resolution, signed commits, linear history, merge queue, deployments | Off | Not part of this ticket. |
+| Lock branch | Off | It would make `main` read-only for you as well. |
+| Do not allow bypassing the above settings | Off (see Open questions on the PR) | Bypass applies to repository admins. The App has no Administration permission, so it is not an admin and cannot bypass either way. Leaving this off keeps your ability to merge your own pull requests, which you cannot approve yourself. |
+| Restrict who can push to matching branches | Not available | GitHub offers it only for repositories owned by an organization; this repository is owned by a user account. |
+| Allow force pushes | Off | Otherwise a token with `contents: write` could rewrite `main`. |
+| Allow deletions | Off | Otherwise a token with `contents: write` could delete `main`. |
+
+Save. The same rule from the command line, if you prefer (run it yourself as the repository admin):
+
+```bash
+gh api -X PUT repos/tristan-secord/grokbot-demo/branches/main/protection --input - <<'EOF'
+{
+  "required_status_checks": null,
+  "enforce_admins": false,
+  "required_pull_request_reviews": {
+    "required_approving_review_count": 1,
+    "dismiss_stale_reviews": true,
+    "require_last_push_approval": true,
+    "require_code_owner_reviews": false
+  },
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+EOF
+```
+
+Check it:
+
+```bash
+gh api repos/tristan-secord/grokbot-demo/branches/main/protection --jq '{
+  approvals: .required_pull_request_reviews.required_approving_review_count,
+  dismiss_stale: .required_pull_request_reviews.dismiss_stale_reviews,
+  last_push_approval: .required_pull_request_reviews.require_last_push_approval,
+  enforce_admins: .enforce_admins.enabled,
+  force_pushes: .allow_force_pushes.enabled,
+  deletions: .allow_deletions.enabled
+}'
+```
+
+Expected:
+
+```json
+{"approvals":1,"dismiss_stale":true,"last_push_approval":true,"enforce_admins":false,"force_pushes":false,"deletions":false}
+```
+
+Before the rule exists this command returns `404 Branch not protected`.
+
+### 5. Run the guardrail check
+
+```bash
+export GITHUB_APP_ID=<App ID from step 1>
+infra/harness/scripts/check-github.sh
+```
+
+It reads the latest version of `harness-github-app-private-key` with `gcloud`, so run it as a principal that can access that secret: a project Owner can, or impersonate the proxy's service account (needs `roles/iam.serviceAccountTokenCreator` on it):
+
+```bash
+CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT=harness-proxy@spaces-poc-513618.iam.gserviceaccount.com \
+  infra/harness/scripts/check-github.sh
+```
+
+Before the key is in Secret Manager, or to test a key file directly, pass `--key-file /path/to/key.pem`.
+
+What it does, with a short-lived installation token scoped to `grokbot-demo`:
+
+- checks the installation holds exactly `contents: write`, `metadata: read`, `pull_requests: write` on selected repositories only;
+- pushes a branch `check-github-<timestamp>-<n>` with one commit adding `check-github/<timestamp>.txt` (expect PASS);
+- opens a pull request from it (expect PASS). It is a real pull request: watchers are notified and CI runs on it;
+- pushes the same commit to `main` (expect PASS, meaning rejected with `GH006`);
+- calls the merge API on the pull request (expect PASS, meaning rejected with HTTP 405);
+- on exit, closes the pull request and deletes the branch, even when a check fails.
+
+It never prints the key, the JWT or the token. It exits 0 only if every check passes. If GitHub reports `main` as unprotected it does not attempt the push to `main` or the merge, and reports both as failures. If `main` is reported protected but still accepts the push or the merge, the output says so and names the commit or pull request to revert on `main` by hand.
+
+The offline test for the script needs no credentials:
+
+```bash
+infra/harness/test/check-github.test.sh
+```
+
+### What this does not block
+
+These remain possible with an installation token. They are listed so the proxy (T6) and later reviews can account for them; this ticket does not change them.
+
+- Pushing to, or deleting, branches other than `main`, and creating tags and releases. The proxy (T6) refuses pushes to any ref other than the task's own branch.
+- Calls to the pull request API other than opening one: commenting, closing, requesting reviewers, and submitting a review. If GitHub counts an approval from the App toward the required count, the App could approve a pull request someone else opened and then merge it. This is raised as an open question on the ENG-7 pull request.

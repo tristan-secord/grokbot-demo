@@ -2,6 +2,8 @@
 
 Terraform for the harness described in `grokbot/plans/ai-agent-harness.md`. This folder currently holds the foundation (ticket T1, Linear ENG-2). Later tickets add the network, image, task VMs and proxy.
 
+Steps done by hand, such as creating the GitHub App and protecting `main` (T7, ENG-7), are in `RUNBOOK.md`.
+
 ## What T1 creates
 
 All in project `spaces-poc-513618` by default (`var.project_id`).
