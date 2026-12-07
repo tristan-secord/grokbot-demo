@@ -30,7 +30,7 @@ Terraform state lives in a GCS bucket that Terraform does not manage (it has to 
 ```bash
 PROJECT_ID=spaces-poc-513618
 STATE_BUCKET=${PROJECT_ID}-harness-tfstate
-REGION=<chosen region>
+REGION=us-central1
 
 gcloud storage buckets create "gs://${STATE_BUCKET}" \
   --project "$PROJECT_ID" --location "$REGION" \
@@ -38,15 +38,14 @@ gcloud storage buckets create "gs://${STATE_BUCKET}" \
 gcloud storage buckets update "gs://${STATE_BUCKET}" --versioning
 ```
 
-Then copy the backend and variable examples. Both copies are git-ignored.
+Then copy the backend example. The copy is git-ignored.
 
 ```bash
 cd infra/harness
-cp backend.hcl.example backend.hcl          # edit bucket if you used another name
-cp terraform.tfvars.example terraform.tfvars # set region
+cp backend.hcl.example backend.hcl   # edit bucket if you used another name
 ```
 
-`region` has no default because VM size, region and zone are an open question in the plan. It must be a single region valid for both Cloud Storage and Firestore.
+`region` defaults to `us-central1` (confirmed by Tristan Secord, Dec 7 2026). To override a default, copy `terraform.tfvars.example` to `terraform.tfvars` (git-ignored). The region must be valid for both Cloud Storage and Firestore.
 
 ## Checks that run without GCP credentials
 
@@ -91,7 +90,7 @@ terraform -chdir=infra/harness plan     # expect: No changes.
 3. **Quotas against the 100-VM cap:**
 
    ```bash
-   infra/harness/scripts/check-quotas.sh REGION [PROJECT_ID]
+   infra/harness/scripts/check-quotas.sh us-central1 [PROJECT_ID]
    ```
 
    Prints CPU, instance, disk and address quotas with the headroom per VM at 100 concurrent VMs. It does not pick a machine type. Record the output under Open Question 8 in the plan.
