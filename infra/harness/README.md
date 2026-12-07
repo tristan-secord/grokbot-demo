@@ -1,0 +1,111 @@
+# AI Agent Harness: infrastructure
+
+Terraform for the harness described in `grokbot/plans/ai-agent-harness.md`. This folder currently holds the foundation (ticket T1, Linear ENG-2). Later tickets add the network, image, task VMs and proxy.
+
+## What T1 creates
+
+All in project `spaces-poc-513618` by default (`var.project_id`).
+
+| Resource | Name | Notes |
+| --- | --- | --- |
+| Project APIs | Cloud Resource Manager, Compute Engine, Firestore, IAM, Secret Manager, Cloud Storage | `disable_on_destroy = false`. Compute Engine is enabled so `scripts/check-quotas.sh` can read quotas. |
+| GCS bucket | `<project>-harness-session-state` | Saved session state. The 30-day lifecycle is added by T9. |
+| GCS bucket | `<project>-harness-logs` | Logs. Retention is an open question in the plan. |
+| Firestore database | `harness` (`var.firestore_database_id`), Native mode | Session locks, ticket locks and ticket records. Delete protection on. |
+| Secret Manager secrets | `harness-github-app-private-key`, `harness-anthropic-api-key`, `harness-linear-api-key` | Containers only. No versions and no values in code or state. |
+| Service account | `harness-proxy` | `roles/secretmanager.secretAccessor` on each of the three secrets, nothing else. |
+| Service account | `harness-task-vm` | No roles. Must never hold `secretAccessor`. |
+
+Both buckets use uniform bucket-level access and enforced public access prevention. Later tickets grant each service account only the bucket, Firestore or logging access its own component needs.
+
+## Prerequisites
+
+- Terraform 1.5 or newer, `gcloud`, `jq`.
+- `gcloud auth login` and `gcloud auth application-default login` as a principal that can create the resources above in the project.
+
+## One-time bootstrap: remote state bucket
+
+Terraform state lives in a GCS bucket that Terraform does not manage (it has to exist before `init`). Create it once, with versioning so an earlier state can be recovered:
+
+```bash
+PROJECT_ID=spaces-poc-513618
+STATE_BUCKET=${PROJECT_ID}-harness-tfstate
+REGION=<chosen region>
+
+gcloud storage buckets create "gs://${STATE_BUCKET}" \
+  --project "$PROJECT_ID" --location "$REGION" \
+  --uniform-bucket-level-access --public-access-prevention
+gcloud storage buckets update "gs://${STATE_BUCKET}" --versioning
+```
+
+Then copy the backend and variable examples. Both copies are git-ignored.
+
+```bash
+cd infra/harness
+cp backend.hcl.example backend.hcl          # edit bucket if you used another name
+cp terraform.tfvars.example terraform.tfvars # set region
+```
+
+`region` has no default because VM size, region and zone are an open question in the plan. It must be a single region valid for both Cloud Storage and Firestore.
+
+## Checks that run without GCP credentials
+
+```bash
+terraform -chdir=infra/harness init -backend=false
+terraform -chdir=infra/harness validate
+terraform -chdir=infra/harness fmt -check -recursive
+```
+
+## Plan and apply (human, with credentials)
+
+```bash
+terraform -chdir=infra/harness init -backend-config=backend.hcl
+terraform -chdir=infra/harness plan -out=tfplan
+```
+
+On a clean project the plan shows only creates: the APIs, two buckets, the Firestore database, three `google_secret_manager_secret` resources, two service accounts and three `google_secret_manager_secret_iam_member` bindings. It must show no `google_secret_manager_secret_version`.
+
+```bash
+terraform -chdir=infra/harness apply tfplan
+terraform -chdir=infra/harness plan     # expect: No changes.
+```
+
+## After apply
+
+1. **State has no secret value:**
+
+   ```bash
+   infra/harness/scripts/check-state.sh
+   ```
+
+   It runs `terraform state pull` and fails on any secret version resource or `secret_data`/`payload` attribute. It prints resource addresses only.
+
+2. **IAM:**
+
+   ```bash
+   infra/harness/scripts/check-iam.sh [PROJECT_ID]
+   ```
+
+   Lists every `harness-*` service account's roles (project-level and on each harness secret). Exits non-zero if any of them holds Owner, Editor or Viewer, if anyone other than `harness-proxy` holds `secretAccessor` (project-wide or on a harness secret), if the proxy lacks it on any of the three secrets, or if `harness-task-vm` holds it. Bindings inherited from a folder or organization are not inspected.
+
+3. **Quotas against the 100-VM cap:**
+
+   ```bash
+   infra/harness/scripts/check-quotas.sh REGION [PROJECT_ID]
+   ```
+
+   Prints CPU, instance, disk and address quotas with the headroom per VM at 100 concurrent VMs. It does not pick a machine type. Record the output under Open Question 8 in the plan.
+
+4. **Secret values (Tristan, by hand).** Add each value as a version of its container. Read from a file or stdin so the value never appears in shell history, code or Terraform:
+
+   ```bash
+   gcloud secrets versions add harness-github-app-private-key --project spaces-poc-513618 --data-file=/path/to/private-key.pem
+   gcloud secrets versions add harness-anthropic-api-key      --project spaces-poc-513618 --data-file=-
+   gcloud secrets versions add harness-linear-api-key         --project spaces-poc-513618 --data-file=-
+   ```
+
+   Terraform does not track versions, so a later `terraform plan` still shows no changes.
+
+## Destroying
+
+The buckets have `force_destroy = false`, so `terraform destroy` fails on a bucket that still holds objects. The Firestore database keeps the provider's default `deletion_policy = "ABANDON"` and has delete protection on, so `destroy` only removes it from state and the database and its documents stay in the project. Disabling APIs on destroy is off.
