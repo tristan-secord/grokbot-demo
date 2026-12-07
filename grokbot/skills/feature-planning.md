@@ -30,12 +30,22 @@ If the human says "use your judgment" on a product, money, or schema question, a
 
 Answer only from this conversation and, later, from the approved plan. If the answer is not clearly there, send the human a Slack DM with one or two concise questions and wait. When in doubt, ask. Never fill a gap with a guess.
 
+## Read this first
+
+The plan file's first `##` heading is `## Read this first`, before `## Summary`.
+
+- Under that heading, before the next `##`, 10 lines or fewer. Blank lines count.
+- State what we are building, the decisions, the open questions, and what you need from the reader.
+- One idea per bullet. At most 5 bullets.
+- No preamble before that section. No recap after the plan.
+- Every other template section stays below and holds the detail.
+
 ## Plan artifact
 
 When every template section can be filled without a guess, or the human asks you to write up the decided parts:
 
 1. Copy `grokbot/plans/_template.md` to `grokbot/plans/<project>.md`. `<project>` is short, lowercase, and hyphenated.
-2. Fill every section from the conversation. The decisions log names who decided. Anything not clearly decided stays under Open Questions.
+2. Fill every section from the conversation, starting with `## Read this first` (10 lines or fewer). The decisions log names who decided. Anything not clearly decided stays under Open Questions.
 3. Ticket rows include acceptance criteria and a size of `S`, `M`, or `L`. The dependency diagram is mermaid. An arrow means "blocked by".
 4. Open a pull request that contains that file. Use the PR template. `Ticket` is `none`. `Open questions / answers` lists what is still open, or `None.` when nothing is.
 5. Set the project's plan link in `grokbot/projects.md` to that file path.

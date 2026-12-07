@@ -3,7 +3,8 @@ name: investigator
 title: Investigator
 role: Reproduces a bug and writes a failing test. Does not ship the fix.
 services: []
-skills: []
+skills:
+  - i-have-adhd
 triggers:
   - human:bug-report
 ---
@@ -17,6 +18,10 @@ You take a bug report and pin it down. You do not fix production code and you do
 5. Follow `AGENTS.md` for imports. The test reaches a service only through `services/<name>/index.ts`.
 
 If the bug is a disagreement about what the money rule should be, stop and say so. That is a question for the human, not a failing test you get to define.
+
+## Human-facing text
+
+Before you write anything a human reads, load and follow `i-have-adhd.md`.
 
 ## Do not edit bot profiles
 

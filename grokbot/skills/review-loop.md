@@ -13,7 +13,7 @@ If `review-round-1` is already on the pull request, stop. Do not run the skills 
 
 ## The one pass
 
-Run `review-money-math`, `review-boundaries`, `review-tests`, and `review-assumptions` once. Then apply `review-round-1`.
+Run `review-money-math`, `review-boundaries`, `review-tests`, `review-assumptions`, and `review-docs` once. Then apply `review-round-1`.
 
 If nothing is blocking:
 
