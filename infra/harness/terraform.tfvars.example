@@ -1,0 +1,4 @@
+# Optional: copy to terraform.tfvars (git-ignored) to override defaults.
+# Never put a secret value in this file.
+# project_id = "spaces-poc-513618"
+# region     = "us-central1"

@@ -1,0 +1,4 @@
+# Copy to backend.hcl (git-ignored) and run:
+#   terraform -chdir=infra/harness init -backend-config=backend.hcl
+bucket = "spaces-poc-513618-harness-tfstate"
+prefix = "infra/harness"
