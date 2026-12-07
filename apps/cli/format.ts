@@ -11,6 +11,14 @@ export function formatMoney(value: Decimal, options?: { signed?: boolean }): str
   return `${sign}$${withCommas}.${fraction ?? "00"}`;
 }
 
+/** Whole days as `<n>d`, or an em dash when the position has no price. */
+export function formatPriceAge(days: number | null): string {
+  if (days === null) {
+    return "—";
+  }
+  return `${days}d`;
+}
+
 export function formatQuantity(value: Decimal): string {
   if (value.isInteger()) {
     return value.toFixed(0);

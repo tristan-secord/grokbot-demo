@@ -1,5 +1,5 @@
-import type { PortfolioSnapshot } from "../../services/portfolio/index.js";
-import { formatMoney, formatPercent, formatQuantity } from "./format.js";
+import { priceAgeDays, type PortfolioSnapshot } from "../../services/portfolio/index.js";
+import { formatMoney, formatPercent, formatPriceAge, formatQuantity } from "./format.js";
 
 export function renderPositions(snapshot: PortfolioSnapshot): string {
   const open = snapshot.positions.filter((position) => position.quantity.gt(0));
@@ -12,18 +12,19 @@ export function renderPositions(snapshot: PortfolioSnapshot): string {
   } else {
     lines.push(
       renderTable(
-        ["Account", "Symbol", "Qty", "Avg cost", "Price", "Market value", "Alloc", "Unrealized"],
+        ["Account", "Symbol", "Qty", "Avg cost", "Price", "Price age", "Market value", "Alloc", "Unrealized"],
         open.map((position) => [
           position.accountName,
           position.symbol,
           formatQuantity(position.quantity),
           formatMoney(position.averageCost),
           position.marketPrice ? formatMoney(position.marketPrice) : "—",
+          position.marketPrice ? formatPriceAge(priceAgeDays(position.priceAsOf, snapshot.asOf)) : "—",
           formatMoney(position.marketValue),
           position.allocation ? formatPercent(position.allocation) : "—",
           formatMoney(position.unrealizedPnl, { signed: true }),
         ]),
-        ["left", "left", "right", "right", "right", "right", "right", "right"],
+        ["left", "left", "right", "right", "right", "right", "right", "right", "right"],
       ),
       "",
     );

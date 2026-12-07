@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, formatPercent, formatQuantity } from "../apps/cli/format.js";
+import { formatMoney, formatPercent, formatPriceAge, formatQuantity } from "../apps/cli/format.js";
 import { D } from "../services/portfolio/index.js";
 
 describe("formatting", () => {
@@ -19,6 +19,13 @@ describe("formatting", () => {
     expect(formatMoney(D("-0.005"))).toBe("-$0.01");
     expect(formatMoney(D("-1234.565"), { signed: true })).toBe("-$1,234.57");
     expect(formatMoney(D("-2.344"))).toBe("-$2.34");
+  });
+
+  it("formats price age in whole days", () => {
+    expect(formatPriceAge(0)).toBe("0d");
+    expect(formatPriceAge(87)).toBe("87d");
+    expect(formatPriceAge(89)).toBe("89d");
+    expect(formatPriceAge(null)).toBe("—");
   });
 
   it("formats quantities and percents", () => {
