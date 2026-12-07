@@ -76,11 +76,11 @@ Use a classic branch protection rule; the acceptance check reads `GET /repos/{ow
 | Require approvals | On, **1** | GitHub does not let a pull request's author approve it, so a pull request the App opens can never reach the count by itself and the App's merge call is rejected (`405 At least 1 approving review is required`). Without this, a pull request with no approvals could be merged by the App. |
 | Dismiss stale pull request approvals when new commits are pushed | On | After you approve a pull request, a new push from the App removes the approval, so it cannot add commits under your approval. |
 | Require approval of the most recent reviewable push | On | The last push must be approved by someone other than the person or App who pushed it. This covers the App pushing to a branch someone else already approved. |
-| Require review from Code Owners | Off (see Open questions on the PR) | Not needed to block the App's own pull requests. |
+| Require review from Code Owners | Off | Not needed to block the App's own pull requests. Blocking agent approvals and merges is done in the proxy (see "Decisions" below). |
 | Require status checks to pass before merging | Not part of this ticket | It does not change whether the App can push to or merge into `main`. |
 | Require conversation resolution, signed commits, linear history, merge queue, deployments | Off | Not part of this ticket. |
 | Lock branch | Off | It would make `main` read-only for you as well. |
-| Do not allow bypassing the above settings | Off (see Open questions on the PR) | Bypass applies to repository admins. The App has no Administration permission, so it is not an admin and cannot bypass either way. Leaving this off keeps your ability to merge your own pull requests, which you cannot approve yourself. |
+| Do not allow bypassing the above settings | Off | The App is not given any bypass (see "Decisions" below). Bypass applies to repository admins. The App has no Administration permission, so it is not an admin and cannot bypass either way. Leaving this off keeps your ability to merge your own pull requests, which you cannot approve yourself. |
 | Restrict who can push to matching branches | Not available | GitHub offers it only for repositories owned by an organization; this repository is owned by a user account. |
 | Allow force pushes | Off | Otherwise a token with `contents: write` could rewrite `main`. |
 | Allow deletions | Off | Otherwise a token with `contents: write` could delete `main`. |
@@ -164,4 +164,11 @@ infra/harness/test/check-github.test.sh
 These remain possible with an installation token. They are listed so the proxy (T6) and later reviews can account for them; this ticket does not change them.
 
 - Pushing to, or deleting, branches other than `main`, and creating tags and releases. The proxy (T6) refuses pushes to any ref other than the task's own branch.
-- Calls to the pull request API other than opening one: commenting, closing, requesting reviewers, and submitting a review. If GitHub counts an approval from the App toward the required count, the App could approve a pull request someone else opened and then merge it. This is raised as an open question on the ENG-7 pull request.
+- Calls to the pull request API other than opening one: commenting, closing, requesting reviewers, and submitting a review. If GitHub counts an approval from the App toward the required count, the App could approve a pull request someone else opened and then merge it. The proxy closes this (decision 1 below).
+
+### Decisions
+
+Both approved by Tristan Secord, Dec 7 2026, on the ENG-7 pull request.
+
+1. **Merges and approvals are blocked in the proxy, not by narrowing the App.** The App keeps `contents: write` and `pull_requests: write`. The proxy (ENG-8) denies the GitHub merge and review-approval API calls, for example `PUT /repos/*/pulls/*/merge` and `POST /repos/*/pulls/*/reviews` with event `APPROVE`.
+2. **The App gets no branch-protection bypass.** It is not added to any bypass list, and bypass stays off for it.
