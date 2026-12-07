@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseCliArgs, run } from "../apps/cli/cli.js";
+import { priceAgeDays } from "../apps/cli/format.js";
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -57,5 +58,24 @@ describe("CLI", () => {
     const binary = path.join(root, "node_modules", ".bin", "tsx");
     const { stdout } = await execFileAsync(binary, ["apps/cli/cli.ts", "positions"], { cwd: root });
     expect(stdout).toContain("Portfolio value   $63,180.00");
+  });
+
+  it("shows the price age column after Price", async () => {
+    const fresh = await run(["positions"]);
+    expect(fresh.stdout).toMatch(/Price {2}Price age {2}Market value/);
+    expect(fresh.stdout).toMatch(/AAPL.*\b0d\b/);
+
+    const stale = await run(["positions", "--as-of", "2026-11-29"]);
+    expect(stale.exitCode).toBe(0);
+    expect(stale.stdout).toMatch(/NVDA.*\b87d\b/);
+    for (const symbol of ["AAPL", "MSFT", "VTI", "JNJ"]) {
+      expect(stale.stdout).toMatch(new RegExp(`${symbol}.*\\b89d\\b`));
+    }
+  });
+
+  it("computes price age in whole calendar days", () => {
+    expect(priceAgeDays("2026-12-01", "2026-12-01")).toBe(0);
+    expect(priceAgeDays("2026-11-29", "2026-09-03")).toBe(87);
+    expect(priceAgeDays("2026-12-01", null)).toBeNull();
   });
 });

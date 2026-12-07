@@ -30,3 +30,13 @@ export function formatPercent(
   return `${sign}${percent.abs().toFixed(digits)}%`;
 }
 
+
+const MS_PER_DAY = 86_400_000;
+
+/** Whole calendar days from `priceAsOf` to `asOf` (both YYYY-MM-DD). Null when there is no price date. */
+export function priceAgeDays(asOf: string, priceAsOf: string | null): number | null {
+  if (priceAsOf === null) {
+    return null;
+  }
+  return Math.round((Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${priceAsOf}T00:00:00Z`)) / MS_PER_DAY);
+}

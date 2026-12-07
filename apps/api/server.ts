@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { loadDemoSnapshot } from "../cli/demo.js";
+import { priceAgeDays } from "../cli/format.js";
 import {
   PortfolioError,
   type Decimal,
@@ -12,7 +13,7 @@ function decimal(value: Decimal | null): string | null {
   return value === null ? null : value.toString();
 }
 
-function positionJson(position: Position | SymbolPosition) {
+function positionJson(position: Position | SymbolPosition, asOf: string) {
   return {
     ...("accountId" in position ? { accountId: position.accountId, accountName: position.accountName } : { accountIds: position.accountIds }),
     symbol: position.symbol,
@@ -22,6 +23,7 @@ function positionJson(position: Position | SymbolPosition) {
     realizedPnl: decimal(position.realizedPnl),
     marketPrice: decimal(position.marketPrice),
     priceAsOf: position.priceAsOf,
+    priceAgeDays: priceAgeDays(asOf, position.priceAsOf),
     marketValue: decimal(position.marketValue),
     unrealizedPnl: decimal(position.unrealizedPnl),
     unrealizedReturn: decimal(position.unrealizedReturn),
@@ -41,8 +43,8 @@ export function snapshotJson(snapshot: PortfolioSnapshot) {
       unrealizedPnl: decimal(snapshot.totals.unrealizedPnl),
       totalPnl: decimal(snapshot.totals.totalPnl),
     },
-    positions: snapshot.positions.map(positionJson),
-    bySymbol: snapshot.bySymbol.map(positionJson),
+    positions: snapshot.positions.map((position) => positionJson(position, snapshot.asOf)),
+    bySymbol: snapshot.bySymbol.map((position) => positionJson(position, snapshot.asOf)),
   };
 }
 
