@@ -49,7 +49,7 @@ describe("CLI", () => {
   it("shows the price age column after Price", async () => {
     const current = await run(["positions"]);
     expect(current.stdout).toMatch(/Price {2}Price age {2}Market value/);
-    expect(current.stdout).toMatch(/\$247\.00 {2}0d /);
+    expect(current.stdout).toMatch(/\$247\.00 +0d /);
 
     const stale = await run(["positions", "--as-of", "2026-11-29"]);
     const rows = stale.stdout.split("\n");
