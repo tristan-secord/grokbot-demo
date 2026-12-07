@@ -5,5 +5,6 @@ Changing state. Bot files do not name these rows. The lead EM registers a projec
 | Project | Lead EM | Consulted EMs | Status | Plan link |
 | --- | --- | --- | --- | --- |
 | Position Alerts | Alerts EM | Portfolio EM, Market Data EM | planning | — |
+| AI Agent Harness | AI Harness EM | — | planning | `grokbot/plans/ai-agent-harness.md` |
 
 Status is `planning` until the plan is approved, `in progress` once tickets are dispatched, and `done` when every ticket is merged and QA has posted `tested - pass`. Plan link is `—` until `grokbot/plans/<project>.md` exists, then the path to that file.
