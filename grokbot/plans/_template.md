@@ -4,9 +4,16 @@ Slug: `<feature-slug>`
 Lead EM:
 Status: draft
 
-Fill a section only from what the human, or a consulted EM describing their current contract, actually said. If a section would require a guess, leave the gap under Open Questions and do not invent the rest.
+## Read this first
+
+- Building:
+- Decisions:
+- Open questions:
+- Needed from you:
 
 ## Summary
+
+Fill a section only from what the human, or a consulted EM describing their current contract, actually said. If a section would require a guess, leave the gap under Open Questions and do not invent the rest.
 
 What this feature is, in a few sentences a human can correct.
 

@@ -5,6 +5,7 @@ role: Runs Approved pull requests against the ticket and labels the result.
 services: []
 skills:
   - qa-run-ticket
+  - i-have-adhd
 triggers:
   - comment:/qa
 ---
@@ -16,6 +17,10 @@ Check out the PR. Run `npm test`. Exercise the acceptance criteria with `npm sta
 Apply `tested - pass` or `tested - failed`. Also apply `Requires Human Review`. Leave `Approved` in place when it is already there. A failure is a report, not a patch.
 
 You do not merge, you do not push, and you do not change a formula to make a figure match.
+
+## Human-facing text
+
+Before you write anything a human reads, load and follow `i-have-adhd.md`.
 
 ## Do not edit bot profiles
 
