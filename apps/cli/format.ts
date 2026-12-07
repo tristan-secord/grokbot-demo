@@ -1,8 +1,9 @@
-import type { Decimal } from "../../services/portfolio/index.js";
+import { Decimal } from "../../services/portfolio/index.js";
 
 export function formatMoney(value: Decimal, options?: { signed?: boolean }): string {
-  // Half-up to whole cents.
-  const rounded = value.times(100).plus(0.5).floor().div(100);
+  // Half away from zero to whole cents (decimal.js ROUND_HALF_UP rounds ties
+  // away from zero), so a loss and a gain of the same size show the same digits.
+  const rounded = value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
   const negative = rounded.isNeg() && !rounded.isZero();
   const positive = Boolean(options?.signed) && rounded.gt(0);
   const [whole, fraction] = rounded.abs().toFixed(2).split(".");
