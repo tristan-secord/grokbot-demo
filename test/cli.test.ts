@@ -46,6 +46,29 @@ describe("CLI", () => {
     expect(pnl.stdout).toContain("NVDA");
   });
 
+  it("shows the price age column right after Price", async () => {
+    const lineFor = (stdout: string, symbol: string): string[] => {
+      const line = stdout.split("\n").find((row) => row.includes(` ${symbol} `));
+      expect(line).toBeDefined();
+      return (line ?? "").trim().split(/\s{2,}/);
+    };
+
+    const current = await run(["positions"]);
+    const header = current.stdout.split("\n").find((row) => row.includes("Price age")) ?? "";
+    expect(header.indexOf("Price age")).toBeGreaterThan(header.indexOf("Price"));
+    expect(header.replace(/\s+/g, " ")).toContain("Price Price age Market value");
+    expect(lineFor(current.stdout, "AAPL")).toContain("0d");
+
+    const stale = await run(["positions", "--as-of", "2026-11-29"]);
+    expect(stale.exitCode).toBe(0);
+    const columns = stale.stdout.split("\n").find((row) => row.includes("Price age"))!.trim().split(/\s{2,}/);
+    const priceAgeIndex = columns.indexOf("Price age");
+    expect(columns[priceAgeIndex - 1]).toBe("Price");
+    for (const [symbol, age] of Object.entries({ NVDA: "87d", AAPL: "89d", MSFT: "89d", VTI: "89d", JNJ: "89d" })) {
+      expect(lineFor(stale.stdout, symbol)[priceAgeIndex]).toBe(age);
+    }
+  });
+
   it("returns a useful error for a bad date", async () => {
     const result = await run(["--as-of", "2026-02-31"]);
     expect(result.exitCode).toBe(1);

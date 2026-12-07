@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertISODate, shiftISODate, ValidationError } from "../services/portfolio/index.js";
+import { assertISODate, daysBetweenISODates, shiftISODate, ValidationError } from "../services/portfolio/index.js";
 
 describe("dates", () => {
   it("rejects impossible calendar dates", () => {
@@ -14,5 +14,13 @@ describe("dates", () => {
     expect(shiftISODate("2024-03-01", -1)).toBe("2024-02-29");
     expect(shiftISODate("2026-01-01", -1)).toBe("2025-12-31");
     expect(shiftISODate("2026-12-31", 1)).toBe("2027-01-01");
+  });
+
+  it("counts whole calendar days between dates", () => {
+    expect(daysBetweenISODates("2026-12-01", "2026-12-01")).toBe(0);
+    expect(daysBetweenISODates("2026-09-03", "2026-11-29")).toBe(87);
+    expect(daysBetweenISODates("2025-12-31", "2026-01-01")).toBe(1);
+    expect(daysBetweenISODates("2024-02-28", "2024-03-01")).toBe(2);
+    expect(daysBetweenISODates("2026-12-02", "2026-12-01")).toBe(-1);
   });
 });
