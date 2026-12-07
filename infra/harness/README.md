@@ -1,6 +1,6 @@
 # AI Agent Harness: infrastructure
 
-Terraform for the harness described in `grokbot/plans/ai-agent-harness.md`. This folder currently holds the foundation (ticket T1, Linear ENG-2). Later tickets add the network, image, task VMs and proxy.
+Terraform for the harness described in `grokbot/plans/ai-agent-harness.md`. This folder currently holds the foundation (ticket T1, Linear ENG-2) and the network (T2, Linear ENG-3). Later tickets add the image, task VMs and proxy.
 
 ## Files
 
@@ -9,15 +9,16 @@ One Terraform root module, split by area. Splitting or moving blocks between the
 | File | Contents |
 | --- | --- |
 | `versions.tf` | Terraform and provider versions, the partial `gcs` backend, the `google` provider. |
-| `variables.tf` | Input variables (`project_id`, `region`, `firestore_database_id`). |
-| `outputs.tf` | Outputs: bucket names, Firestore database, secret IDs, service account emails. |
+| `variables.tf` | Input variables (`project_id`, `region`, `firestore_database_id`, `task_subnet_cidr`, `proxy_subnet_cidr`, `proxy_ports`). |
+| `outputs.tf` | Outputs: bucket names, Firestore database, secret IDs, service account emails, network and subnet names, the proxy's static NAT IP. |
 | `apis.tf` | Project services (`google_project_service.this`). |
 | `storage.tf` | Session-state and logs buckets. |
 | `firestore.tf` | The harness Firestore database. |
 | `secrets.tf` | Secret Manager containers and the proxy's per-secret `secretAccessor` bindings. |
 | `iam.tf` | Service accounts (`harness-proxy`, `harness-task-vm`). |
+| `network.tf` | The `harness` VPC and its two subnets with flow logs, the private `googleapis.com` DNS zone, firewall rules, the Cloud Router, Cloud NAT and its static IP. |
 | `backend.hcl.example`, `terraform.tfvars.example` | Templates for the git-ignored `backend.hcl` and `terraform.tfvars`. |
-| `scripts/` | Post-apply checks: `check-state.sh`, `check-iam.sh`, `check-quotas.sh`. |
+| `scripts/` | Post-apply checks: `check-state.sh`, `check-iam.sh`, `check-quotas.sh`, `check-network.sh`. |
 
 ## What T1 creates
 
@@ -34,6 +35,28 @@ All in project `spaces-poc-513618` by default (`var.project_id`).
 | Service account | `harness-task-vm` | No roles. Must never hold `secretAccessor`. |
 
 Both buckets use uniform bucket-level access and enforced public access prevention. Later tickets grant each service account only the bucket, Firestore or logging access its own component needs.
+
+## What T2 creates
+
+The proxy is the only egress path for task VMs. Task VMs get no external IP and reach only the proxy subnet (on `var.proxy_ports`) and Google APIs through Private Google Access. Only the proxy subnet is NATed. Firewall rules target the `harness-task-vm` and `harness-proxy` service accounts rather than network tags, because running a VM as a service account needs `iam.serviceAccountUser` on it, while anyone who can edit a VM can change its tags.
+
+| Resource | Name | Notes |
+| --- | --- | --- |
+| Project APIs | Cloud DNS, Identity-Aware Proxy, Cloud Logging | Added to `apis.tf` for the DNS zone, IAP SSH, and reading flow and firewall logs. |
+| VPC | `harness` | Custom mode, no auto subnets. Not the `default` network. |
+| Subnet | `harness-tasks` (`10.20.0.0/22`) | Task VMs. Private Google Access on. VPC flow logs on (5 s aggregation, sampling 1.0, all metadata). No NAT. |
+| Subnet | `harness-proxy` (`10.20.8.0/26`) | The proxy (T6). Private Google Access and flow logs as above. The only NATed subnet. |
+| Private DNS zone | `harness-googleapis` (`googleapis.com.`) | `*.googleapis.com` resolves to `private.googleapis.com` (`199.36.153.8/30`) inside the VPC, so Google API traffic uses the one range task VMs may reach. |
+| Route | `harness-private-google-apis` | `199.36.153.8/30` through the default internet gateway, so Private Google Access does not depend on the default route. |
+| Firewall, egress | `harness-task-deny-all-egress` | Task VMs: deny all, priority 65000, firewall logging on. |
+| Firewall, egress | `harness-task-allow-proxy-egress` | Task VMs: allow TCP `var.proxy_ports` (default `3128`) to the proxy subnet. |
+| Firewall, egress | `harness-task-allow-google-apis-egress` | Task VMs: allow TCP 443 to `199.36.153.8/30`. |
+| Firewall, ingress | `harness-proxy-allow-from-tasks` | Proxy: allow TCP `var.proxy_ports` from the task-VM service account. |
+| Firewall, ingress | `harness-allow-iap-ssh` | Every VM in the network: TCP 22 from `35.235.240.0/20` (IAP) only. IAP also requires `roles/iap.tunnelResourceAccessor`. All other ingress hits the VPC's implied deny. |
+| Static IP | `harness-proxy-nat` | Regional external address. The proxy's internet egress leaves from it (output `proxy_nat_ip`). |
+| Cloud Router and NAT | `harness-router`, `harness-proxy-nat` | NAT for `harness-proxy` only, manual IP `harness-proxy-nat`. Dynamic port allocation (1024 to 65536 ports per VM), because one proxy carries every task's connections. NAT error logging on. |
+
+The metadata server (`169.254.169.254`, including DNS) is always reachable from a VM and is not affected by firewall rules. Task VMs themselves are created by T5; until then `scripts/check-network.sh` creates a throwaway one.
 
 ## Prerequisites
 
@@ -81,6 +104,8 @@ terraform -chdir=infra/harness plan -out=tfplan
 
 On a clean project the plan shows only creates: the APIs, two buckets, the Firestore database, three `google_secret_manager_secret` resources, two service accounts and three `google_secret_manager_secret_iam_member` bindings. It must show no `google_secret_manager_secret_version`.
 
+On a project where T1 is already applied, the T2 plan shows only creates: three `google_project_service` (dns, iap, logging), the `harness` network, two subnetworks, one route, the DNS zone and two record sets, five firewall rules, one address, one router and one router NAT. Nothing is changed or destroyed.
+
 ```bash
 terraform -chdir=infra/harness apply tfplan
 terraform -chdir=infra/harness plan     # expect: No changes.
@@ -112,7 +137,20 @@ terraform -chdir=infra/harness plan     # expect: No changes.
 
    Prints CPU, instance, disk and address quotas with the headroom per VM at 100 concurrent VMs. It does not pick a machine type. Record the output under Open Question 8 in the plan.
 
-4. **Secret values (Tristan, by hand).** Add each value as a version of its container. Read from a file or stdin so the value never appears in shell history, code or Terraform:
+4. **Network (T2):**
+
+   ```bash
+   infra/harness/scripts/check-network.sh [PROJECT_ID]
+   ```
+
+   Run from a workstation. It creates two throwaway `e2-small` Debian 12 VMs in `us-central1-a`, both with no external IP: a task VM in `harness-tasks` running as `harness-task-vm`, and a VM in `harness-proxy` with no service account standing in for the proxy. It deletes both on exit, including on failure. It checks that neither VM has an external IP; that flow logs and Private Google Access are on for both subnets; that no ingress rule opens port 22 to anything but `35.235.240.0/20` and the NAT IP refuses port 22; that `gcloud compute ssh --tunnel-through-iap` reaches both VMs; that on the task VM, with no proxy configured, `*.googleapis.com` resolves to `private.googleapis.com` and answers while direct connections to `api.anthropic.com`, `github.com`, `webhook.site`, `registry.npmjs.org`, `api.linear.app`, `example.com`, `1.1.1.1:443` and `8.8.8.8:53` fail; that the proxy-subnet VM's egress IP (from `api.ipify.org`) is the static NAT IP; and that VPC flow logs and firewall logs record the task VM's attempts to the blocked addresses. Logs can take a few minutes, so it waits up to `LOG_WAIT` seconds (default 600). It needs permission to create VMs, act as `harness-task-vm`, use IAP TCP forwarding and read logs; project Owner has all four. Overrides: `ZONE`, `MACHINE_TYPE`, `KEEP_VMS=1` to keep the VMs, `TASK_VM=<name>` to probe an existing task VM (not deleted). On an existing task VM, the probe alone is:
+
+   ```bash
+   gcloud compute ssh VM --zone ZONE --tunnel-through-iap \
+     --command 'bash -s -- probe' < infra/harness/scripts/check-network.sh
+   ```
+
+5. **Secret values (Tristan, by hand).** Add each value as a version of its container. Read from a file or stdin so the value never appears in shell history, code or Terraform:
 
    ```bash
    gcloud secrets versions add harness-github-app-private-key --project spaces-poc-513618 --data-file=/path/to/private-key.pem
