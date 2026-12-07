@@ -17,6 +17,57 @@ function close(server: Server): Promise<void> {
   });
 }
 
+interface PriceAgeRow {
+  symbol: string;
+  priceAsOf: string | null;
+  priceAgeDays: number | null;
+  quantity: string;
+}
+
+async function fetchRows(port: number, query: string): Promise<{ positions: PriceAgeRow[]; bySymbol: PriceAgeRow[] }> {
+  const response = await fetch(`http://127.0.0.1:${port}/positions${query}`);
+  expect(response.status).toBe(200);
+  return (await response.json()) as { positions: PriceAgeRow[]; bySymbol: PriceAgeRow[] };
+}
+
+describe("HTTP API price age", () => {
+  it("reports zero days for every open position on the default date", async () => {
+    const server = createApiServer();
+    const port = await listen(server);
+    try {
+      const body = await fetchRows(port, "");
+      for (const rows of [body.positions, body.bySymbol]) {
+        const open = rows.filter((row) => row.quantity !== "0");
+        expect(open.length).toBeGreaterThan(0);
+        for (const row of open) {
+          expect(row.priceAgeDays).toBe(0);
+        }
+      }
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("reports the age of the close behind each position for 2026-11-29", async () => {
+    const server = createApiServer();
+    const port = await listen(server);
+    try {
+      const body = await fetchRows(port, "?asOf=2026-11-29");
+      const expected: Record<string, number> = { NVDA: 87, AAPL: 89, MSFT: 89, VTI: 89, JNJ: 89 };
+      for (const rows of [body.positions, body.bySymbol]) {
+        const open = rows.filter((row) => row.quantity !== "0");
+        for (const row of open) {
+          expect(row.priceAgeDays).toBe(expected[row.symbol]);
+          expect(typeof row.priceAgeDays).toBe("number");
+        }
+        expect(new Set(open.map((row) => row.symbol))).toEqual(new Set(Object.keys(expected)));
+      }
+    } finally {
+      await close(server);
+    }
+  });
+});
+
 describe("HTTP API", () => {
   it("serves health and the sample positions", async () => {
     const server = createApiServer();

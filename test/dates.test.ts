@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { assertISODate, shiftISODate, ValidationError } from "../services/portfolio/index.js";
+import { assertISODate, daysBetween, shiftISODate, ValidationError } from "../services/portfolio/index.js";
 
 describe("dates", () => {
   it("rejects impossible calendar dates", () => {
     expect(() => assertISODate("2026-02-31", "asOf")).toThrow(ValidationError);
     expect(() => assertISODate("2026-13-01", "asOf")).toThrow(ValidationError);
     expect(() => assertISODate("03/02/2026", "asOf")).toThrow(ValidationError);
+  });
+
+  it("counts whole calendar days between dates", () => {
+    expect(daysBetween("2026-12-01", "2026-12-01")).toBe(0);
+    expect(daysBetween("2026-09-03", "2026-11-29")).toBe(87);
+    expect(daysBetween("2025-12-31", "2026-01-01")).toBe(1);
+    expect(daysBetween("2024-02-28", "2024-03-01")).toBe(2);
   });
 
   it("shifts across month and year boundaries", () => {
