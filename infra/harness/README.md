@@ -2,6 +2,8 @@
 
 Terraform for the harness described in `grokbot/plans/ai-agent-harness.md`. This folder currently holds the foundation (ticket T1, Linear ENG-2). Later tickets add the network, image, task VMs and proxy.
 
+Steps done by hand, such as creating the GitHub App and protecting `main` (T7, ENG-7), are in `RUNBOOK.md`.
+
 ## Files
 
 One Terraform root module, split by area. Splitting or moving blocks between these files does not change any resource address.
@@ -17,7 +19,9 @@ One Terraform root module, split by area. Splitting or moving blocks between the
 | `secrets.tf` | Secret Manager containers and the proxy's per-secret `secretAccessor` bindings. |
 | `iam.tf` | Service accounts (`harness-proxy`, `harness-task-vm`). |
 | `backend.hcl.example`, `terraform.tfvars.example` | Templates for the git-ignored `backend.hcl` and `terraform.tfvars`. |
-| `scripts/` | Post-apply checks: `check-state.sh`, `check-iam.sh`, `check-quotas.sh`. |
+| `scripts/` | Post-apply checks: `check-state.sh`, `check-iam.sh`, `check-quotas.sh`; GitHub App guardrail check `check-github.sh`. |
+| `test/` | Offline tests for the scripts (`check-github.test.sh` with its GitHub mock `mock_github.py`). |
+| `RUNBOOK.md` | Steps done by hand (GitHub App and `main` protection). |
 
 ## What T1 creates
 
