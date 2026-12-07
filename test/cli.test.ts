@@ -46,6 +46,28 @@ describe("CLI", () => {
     expect(pnl.stdout).toContain("NVDA");
   });
 
+  it("shows the price age column after Price", async () => {
+    const today = await run(["positions"]);
+    const todayHeader = today.stdout.split("\n").find((line) => line.includes("Symbol")) ?? "";
+    expect(todayHeader).toMatch(/Price\s+Price age\s+Market value/);
+    expect(today.stdout).toContain("0d");
+
+    const stale = await run(["positions", "--as-of", "2026-11-29"]);
+    expect(stale.exitCode).toBe(0);
+    const lines = stale.stdout.split("\n");
+    const header = lines.find((line) => line.includes("Symbol")) ?? "";
+    expect(header).toMatch(/Price\s+Price age\s+Market value/);
+    const ageOf = (symbol: string): string[] =>
+      lines
+        .filter((line) => new RegExp(`\\b${symbol}\\b`).test(line) && /\d+d\b/.test(line))
+        .map((line) => /(\d+d)\b/.exec(line)?.[1] ?? "");
+    expect(ageOf("NVDA")).toEqual(["87d"]);
+    for (const symbol of ["AAPL", "MSFT", "VTI", "JNJ"]) {
+      expect(ageOf(symbol).length).toBeGreaterThan(0);
+      expect(ageOf(symbol).every((age) => age === "89d")).toBe(true);
+    }
+  });
+
   it("returns a useful error for a bad date", async () => {
     const result = await run(["--as-of", "2026-02-31"]);
     expect(result.exitCode).toBe(1);

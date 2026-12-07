@@ -17,7 +17,51 @@ function close(server: Server): Promise<void> {
   });
 }
 
+interface AgeRow {
+  symbol: string;
+  priceAsOf: string | null;
+  priceAgeDays: number | null;
+  quantity: string;
+}
+
+async function getPositions(asOf?: string): Promise<{ positions: AgeRow[]; bySymbol: AgeRow[] }> {
+  const server = createApiServer();
+  const port = await listen(server);
+  try {
+    const query = asOf ? `?asOf=${asOf}` : "";
+    const response = await fetch(`http://127.0.0.1:${port}/positions${query}`);
+    expect(response.status).toBe(200);
+    return (await response.json()) as { positions: AgeRow[]; bySymbol: AgeRow[] };
+  } finally {
+    await close(server);
+  }
+}
+
 describe("HTTP API", () => {
+  it("reports priceAgeDays 0 for open positions on the default date", async () => {
+    const body = await getPositions();
+    for (const rows of [body.positions, body.bySymbol]) {
+      const open = rows.filter((row) => row.quantity !== "0");
+      expect(open.length).toBeGreaterThan(0);
+      for (const row of open) {
+        expect(row.priceAgeDays).toBe(0);
+        expect(typeof row.priceAgeDays).toBe("number");
+      }
+    }
+  });
+
+  it("reports priceAgeDays from priceAsOf to the snapshot date", async () => {
+    const body = await getPositions("2026-11-29");
+    const expected: Record<string, number> = { NVDA: 87, AAPL: 89, MSFT: 89, VTI: 89, JNJ: 89 };
+    for (const rows of [body.positions, body.bySymbol]) {
+      const open = rows.filter((row) => row.quantity !== "0");
+      expect(open.map((row) => row.symbol).sort()).toEqual(Object.keys(expected).sort());
+      for (const row of open) {
+        expect(row.priceAgeDays).toBe(expected[row.symbol]);
+      }
+    }
+  });
+
   it("serves health and the sample positions", async () => {
     const server = createApiServer();
     const port = await listen(server);
