@@ -46,18 +46,18 @@ Not in this plan, because no decision was given: moving the existing `ticket-bre
 | Kill tier 3 (superseded) | Human only: stop-all across every VM, and API key revocation in the Console. On a coordinated attack the harness pages Tristan. Paging removed; see "Alerts and paging" below. | Tristan Secord, Dec 7 2026 |
 | Testing | Rerun T1 and T2 end to end. Run an `ask_em` round trip, a resume-to-change-PR test, and the kill drill including key revocation timing. | Tristan Secord, Dec 7 2026 |
 | Timeline | Tristan hopes for a working end-to-end version this week. The full build lands before engineers start in January. | Tristan Secord, Dec 7 2026 |
-| Egress design | The token-hiding proxy is the only egress path. Task VMs get no external IP. The firewall denies all egress except to the proxy. The proxy allowlists domains (Anthropic API, GitHub, npm registry, Linear) and injects credentials; GCS and googleapis go through Private Google Access. The proxy runs behind Cloud NAT with a static IP. | Proposed by AI Harness EM at Tristan's request, Dec 7 2026. Tristan to confirm in plan review. |
+| Egress design | The token-hiding proxy is the only egress path. Task VMs get no external IP. The firewall denies all egress except to the proxy. The proxy allowlists domains (Anthropic API, GitHub, npm registry, Linear) and injects credentials; GCS and googleapis go through Private Google Access. The proxy runs behind Cloud NAT with a static IP. | Tristan Secord, Dec 7 2026 (proposed by AI Harness EM at his request; confirmed) |
 | Tokens hidden | All tokens are hidden: GitHub, Anthropic and Linear. The VM never holds a real credential. | Tristan Secord, Dec 7 2026 |
 | GitHub credential | A GitHub App. The proxy mints short-lived installation tokens. | Tristan Secord, Dec 7 2026 |
 | Branch name format | The ticket identifier plus a description, for example `TRI-7-add-format-edge-tests`. Set by the harness. | Tristan Secord, Dec 7 2026 |
-| One task per ticket | One branch and one live task per ticket. A start while a task runs is refused and the EM bot gets that task's session id. A start when a paused, finished or changes-requested session exists resumes that session on the same branch. A start after the ticket's PR merged gets a fresh branch from `main` with a new description. Enforced with the resume lock. | Proposed by AI Harness EM, Dec 7 2026. Tristan to confirm in plan review. |
+| One task per ticket | One branch and one live task per ticket. A start while a task runs is refused and the EM bot gets that task's session id. A start when a paused, finished or changes-requested session exists resumes that session on the same branch. A start after the ticket's PR merged gets a fresh branch from `main` with a new description. Enforced with the resume lock. | Tristan Secord, Dec 7 2026 (proposed by AI Harness EM; confirmed) |
 | Alerts and paging | Descoped for January. No coordinated-attack page, no tripwire alerting. Moved to Later. | Tristan Secord, Dec 7 2026 |
 | Kill switch (replaces tiers 1 and 3 above) | Human only. Tristan runs stop-all, which stops all traffic, and key revocation, with a script and a runbook. The 60-minute and $10 per-task caps stay as hard limits that end the task, with no alert. An EM bot can still stop a task it started. | Tristan Secord, Dec 7 2026 |
 | Blocked-egress and push-to-main stops | Kept for January as task-stop only, with no alert. They are cheap because the proxy already sees every request: a request to a non-allowlisted host, or a git push to any ref other than the task's own branch (including `main`), is refused and that one task is stopped. | AI Harness EM, Dec 7 2026, as delegated in Tristan's instructions ("keep them as task-stop only if cheap"). |
 | Lock mechanism | A Firestore table holds the per-session and per-ticket locks and the ticket records. | Tristan Secord, Dec 7 2026 |
 | ~~Changes-requested (January)~~ | Superseded by the next row. Was: a human or EM-bot comment on the agent's PR triggers a resume. | Tristan Secord, Dec 7 2026 |
 | Changes-requested (supersedes the row above) | The harness does not watch GitHub for PR comments. January: a human asks the EM bot for changes, and the EM bot calls `resume` (session_id plus message), the existing resume path. Later, when the Reviewer bot is re-enabled for harness PRs, the Reviewer bot (which already wakes on PRs) asks for changes and triggers the same resume, either by calling it directly or by telling the EM bot. | Agreed with Tristan Secord, Dec 7 2026 |
-| Credentials | The GitHub App private key, the Anthropic API key and the Linear key are Secret Manager secrets. Terraform creates the secret containers only; Tristan adds the values by hand, so they never land in code or Terraform state. Only the proxy's service account has `secretAccessor`; the task-VM service account has none. The proxy mints repo-scoped GitHub installation tokens that last about 1 hour. | Recorded Dec 7 2026 as Tristan's decision per the lead's instruction; written up by AI Harness EM in answer to Tristan's question "How would the proxy get the tokens?". Tristan to confirm in plan review. |
+| Credentials | The GitHub App private key, the Anthropic API key and the Linear key are Secret Manager secrets. Terraform creates the secret containers only; Tristan adds the values by hand, so they never land in code or Terraform state. Only the proxy's service account has `secretAccessor`; the task-VM service account has none. The proxy mints repo-scoped GitHub installation tokens that last about 1 hour. | Tristan Secord, Dec 7 2026 (written up by AI Harness EM in answer to his question; confirmed) |
 
 `Who decided` is the human's name for a product, money, or schema choice. Another EM may be listed only when they described their service's current contract. An empty choice stays an open question.
 
@@ -65,19 +65,18 @@ Not in this plan, because no decision was given: moving the existing `ticket-bre
 
 Listed in priority order.
 
-1. **Confirm the AI Harness EM proposals.** The egress design and the one-task-per-ticket rules in the Decisions log were proposed by AI Harness EM. The credentials write-up answers Tristan's question and is also marked for his confirmation. Tristan to confirm or change them in plan review.
-2. **Rollout order.** What ships first and in what order. Turn-off is now the human stop-all (T15); the rollout order is not decided.
-3. **Where the controller runs.** What launches and destroys task VMs and hosts the MCP server (a VM, Cloud Run, or other), and what happens to orphaned VMs if it dies mid-task. Not decided.
-4. **New MCP server or extend the existing one.** Whether the harness is a new MCP server or extends the existing `harness_mcp.py` from the POC. Not decided.
-5. **How the $10 cap is measured.** What source of cost the per-task hard limit reads. Not decided.
-6. **Default model.** Which Claude model (and effort) tasks use by default, and who may override it. Only the exclusion of Covered Models is decided.
-7. **Linear identity.** Which Linear account or app the proxy-injected credential belongs to, and so who the `ask_em` comment is posted as. Not decided.
-8. **Which EM bots get the question and resume handling.** Whether `AI Harness EM` exists as a bot yet (there is no profile for it in `grokbot/bots/`), and which existing EM bots receive `ask_em` messages. Not decided.
-9. **VM size, region and zone, and GCP quotas.** Machine type and location for task VMs, and whether CPU, address and NAT quotas need an increase for 100 concurrent VMs. Not decided.
-10. **What happens at 30 days.** Whether saved session state is deleted exactly at 30 days, and what a resume of an expired session returns. Not decided.
-11. **Warm pool.** Whether to build a warm pool of pre-booted single-use VMs, and its size. The decision allows it but does not require it.
-12. **Moving off the test GCP project.** When and to what project or org `spaces-poc-513618` is replaced. Not decided.
-13. **ZDR timing.** Tristan arranges ZDR with Anthropic sales. Until it is enabled, the harness runs without ZDR. The date is not known.
+1. **Rollout order.** What ships first and in what order. Turn-off is now the human stop-all (T15); the rollout order is not decided.
+2. **Where the controller runs.** What launches and destroys task VMs and hosts the MCP server (a VM, Cloud Run, or other), and what happens to orphaned VMs if it dies mid-task. Not decided.
+3. **New MCP server or extend the existing one.** Whether the harness is a new MCP server or extends the existing `harness_mcp.py` from the POC. Not decided.
+4. **How the $10 cap is measured.** What source of cost the per-task hard limit reads. Not decided.
+5. **Default model.** Which Claude model (and effort) tasks use by default, and who may override it. Only the exclusion of Covered Models is decided.
+6. **Linear identity.** Which Linear account or app the proxy-injected credential belongs to, and so who the `ask_em` comment is posted as. Not decided.
+7. **Which EM bots get the question and resume handling.** Whether `AI Harness EM` exists as a bot yet (there is no profile for it in `grokbot/bots/`), and which existing EM bots receive `ask_em` messages. Not decided.
+8. **VM size, region and zone, and GCP quotas.** Machine type and location for task VMs, and whether CPU, address and NAT quotas need an increase for 100 concurrent VMs. Not decided.
+9. **What happens at 30 days.** Whether saved session state is deleted exactly at 30 days, and what a resume of an expired session returns. Not decided.
+10. **Warm pool.** Whether to build a warm pool of pre-booted single-use VMs, and its size. The decision allows it but does not require it.
+11. **Moving off the test GCP project.** When and to what project or org `spaces-poc-513618` is replaced. Not decided.
+12. **ZDR timing.** Tristan arranges ZDR with Anthropic sales. Until it is enabled, the harness runs without ZDR. The date is not known.
 
 ## Data Models
 
@@ -263,7 +262,7 @@ Money-math risk, schema risk, and anything still under Open Questions.
 - **Test fixture risk:** on `harness-test` the planted T2 failure stays on the base branch, so T1 PRs show red CI. `check.sh` for T1 needs to treat that as expected (T18).
 - **Dependencies outside this repo:** ZDR enablement by Anthropic sales (Tristan); the agents workspace and key (Console, Tristan); the GitHub App installation (repo admin).
 - **Credential values are manual:** until Tristan adds the three secret values, the proxy (T6), the workspace check (T4) and the GitHub check (T7) cannot pass.
-- **Still under Open Questions:** every item listed there. Item 1 affects T6 and T21.
+- **Still under Open Questions:** every item listed there.
 
 ## Testing Strategy
 
