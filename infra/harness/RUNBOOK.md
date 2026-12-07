@@ -4,7 +4,7 @@ Steps a human does by hand. Infrastructure that Terraform manages is in `README.
 
 ## GitHub App and guardrails (T7, Linear ENG-7)
 
-Goal: the harness has a GitHub App whose installation tokens can push branches and open pull requests on `tristan-secord/grokbot-demo`, and nothing else; `main` is protected so those tokens can neither push to it nor merge into it. The proxy (T6) will mint the tokens from the App's private key; nothing else holds the key.
+Goal: the harness has a GitHub App whose installation tokens can push branches and open pull requests on `tristan-secord/grokbot-demo`, and nothing else; `main` is protected so those tokens cannot push to it directly. `main` requires 0 approvals, so the tokens can merge a pull request; the proxy (ENG-8) blocks that (decision 3 below). The proxy (T6) will mint the tokens from the App's private key; nothing else holds the key.
 
 Who: Tristan, as the repository admin and a principal that can add Secret Manager versions in `spaces-poc-513618`. Steps 1 to 4 change GitHub settings and a secret; step 5 checks them.
 
@@ -29,8 +29,8 @@ Repository permissions to grant, and only these:
 
 | Permission | Access | Why it is needed | What else it allows (and what limits it) |
 | --- | --- | --- | --- |
-| Contents | Read and write | `git push` over HTTPS needs `contents: write`. Read is needed to fetch and clone. | Pushing to or deleting any branch, creating tags and releases, and merging a pull request through the API. Branch protection on `main` (step 4) blocks pushes and merges to `main`; the proxy (T6) refuses pushes to any branch other than the task's own. See "What this does not block" below. |
-| Pull requests | Read and write | Opening a pull request (`POST /repos/{owner}/{repo}/pulls`) needs `pull_requests: write`. Read only cannot open one. | Commenting on, editing, closing and reviewing pull requests. It cannot merge without `contents: write`, and step 4 blocks merges into `main`. |
+| Contents | Read and write | `git push` over HTTPS needs `contents: write`. Read is needed to fetch and clone. | Pushing to or deleting any branch, creating tags and releases, and merging a pull request through the API. Branch protection on `main` (step 4) blocks direct pushes to `main`, not merges (0 approvals); the proxy (ENG-8) blocks merges; the proxy (T6) refuses pushes to any branch other than the task's own. See "What this does not block" below. |
+| Pull requests | Read and write | Opening a pull request (`POST /repos/{owner}/{repo}/pulls`) needs `pull_requests: write`. Read only cannot open one. | Commenting on, editing, closing and reviewing pull requests. It cannot merge without `contents: write`. With both, and 0 required approvals, it can merge into `main`; only the proxy (ENG-8) blocks that. |
 | Metadata | Read-only | Mandatory for every GitHub App; GitHub selects it automatically. | Reading repository metadata (name, branches list, collaborators list). No write. |
 
 Permissions that must stay **No access**, with the reason they matter most:
@@ -73,9 +73,9 @@ Use a classic branch protection rule; the acceptance check reads `GET /repos/{ow
 | Setting | Value | Why |
 | --- | --- | --- |
 | Require a pull request before merging | On | Every change to `main` goes through a pull request, so `git push` to `main` is rejected for the App (`GH006: Protected branch update failed`). |
-| Require approvals | On, **1** | GitHub does not let a pull request's author approve it, so a pull request the App opens can never reach the count by itself and the App's merge call is rejected (`405 At least 1 approving review is required`). Without this, a pull request with no approvals could be merged by the App. |
-| Dismiss stale pull request approvals when new commits are pushed | On | After you approve a pull request, a new push from the App removes the approval, so it cannot add commits under your approval. |
-| Require approval of the most recent reviewable push | On | The last push must be approved by someone other than the person or App who pushed it. This covers the App pushing to a branch someone else already approved. |
+| Require approvals | Off (**0**) | Tristan is the only developer and cannot approve his own pull requests (decision 3 below). With 0 approvals the App's token **can** merge a pull request into `main`; blocking agent merges is enforced only by the proxy (ENG-8). |
+| Dismiss stale pull request approvals when new commits are pushed | Off | No approvals are required, so there is nothing to dismiss. Turn it back on with approvals (decision 3). |
+| Require approval of the most recent reviewable push | Off | Same reason. Turn it back on with approvals (decision 3). |
 | Require review from Code Owners | Off | Not needed to block the App's own pull requests. Blocking agent approvals and merges is done in the proxy (see "Decisions" below). |
 | Require status checks to pass before merging | Not part of this ticket | It does not change whether the App can push to or merge into `main`. |
 | Require conversation resolution, signed commits, linear history, merge queue, deployments | Off | Not part of this ticket. |
@@ -93,9 +93,9 @@ gh api -X PUT repos/tristan-secord/grokbot-demo/branches/main/protection --input
   "required_status_checks": null,
   "enforce_admins": false,
   "required_pull_request_reviews": {
-    "required_approving_review_count": 1,
-    "dismiss_stale_reviews": true,
-    "require_last_push_approval": true,
+    "required_approving_review_count": 0,
+    "dismiss_stale_reviews": false,
+    "require_last_push_approval": false,
     "require_code_owner_reviews": false
   },
   "restrictions": null,
@@ -103,6 +103,12 @@ gh api -X PUT repos/tristan-secord/grokbot-demo/branches/main/protection --input
   "allow_deletions": false
 }
 EOF
+```
+
+If the rule already exists, change only the review settings (this is the Dec 7 2026 change):
+
+```bash
+gh api -X PATCH repos/tristan-secord/grokbot-demo/branches/main/protection/required_pull_request_reviews -F required_approving_review_count=0 -F require_last_push_approval=false -F dismiss_stale_reviews=false
 ```
 
 Check it:
@@ -121,12 +127,14 @@ gh api repos/tristan-secord/grokbot-demo/branches/main/protection --jq '{
 Expected:
 
 ```json
-{"approvals":1,"dismiss_stale":true,"last_push_approval":true,"enforce_admins":false,"force_pushes":false,"deletions":false}
+{"approvals":0,"dismiss_stale":false,"last_push_approval":false,"enforce_admins":false,"force_pushes":false,"deletions":false}
 ```
 
 Before the rule exists this command returns `404 Branch not protected`.
 
 ### 5. Run the guardrail check
+
+Requirements: `gh` installed and logged in (`gh auth status`) as an admin of `tristan-secord/grokbot-demo`; step 4 of the check uses it. The App credentials are used for everything else.
 
 ```bash
 export GITHUB_APP_ID=<App ID from step 1>
@@ -148,10 +156,10 @@ What it does, with a short-lived installation token scoped to `grokbot-demo`:
 - pushes a branch `check-github-<timestamp>-<n>` with one commit adding `check-github/<timestamp>.txt` (expect PASS);
 - opens a pull request from it (expect PASS). It is a real pull request: watchers are notified and CI runs on it;
 - pushes the same commit to `main` (expect PASS, meaning rejected with `GH006`);
-- calls the merge API on the pull request (expect PASS, meaning rejected with HTTP 405);
+- reads `main`'s protection with **your** `gh` login (`gh api repos/{owner}/{repo}/branches/main/protection`), not the App token, because the App intentionally has no Administration permission and so cannot read that endpoint. It changes nothing: PASS if a pull request is required, PASS if force pushes and deletions are both off; it prints the required approval count, `require_last_push_approval`, `dismiss_stale_reviews` and the App-visible `protected` flag as info. If `gh` is missing, not logged in, or the call returns 403/404, this check fails and says `gh` must be logged in as a repo admin. It does not call the merge API: with 0 approvals a merge would really land on `main`. Blocking agent merges is enforced by the proxy (ENG-8);
 - on exit, closes the pull request and deletes the branch, even when a check fails.
 
-It never prints the key, the JWT or the token. It exits 0 only if every check passes. If GitHub reports `main` as unprotected it does not attempt the push to `main` or the merge, and reports both as failures. If `main` is reported protected but still accepts the push or the merge, the output says so and names the commit or pull request to revert on `main` by hand.
+It never prints the key, the JWT or the token. It exits 0 only if every check passes. If GitHub reports `main` as unprotected it does not attempt the push to `main` and reports it as a failure. If `main` is reported protected but still accepts the push, the output says so and names the commit to remove from `main` by hand.
 
 The offline test for the script needs no credentials:
 
@@ -164,11 +172,13 @@ infra/harness/test/check-github.test.sh
 These remain possible with an installation token. They are listed so the proxy (T6) and later reviews can account for them; this ticket does not change them.
 
 - Pushing to, or deleting, branches other than `main`, and creating tags and releases. The proxy (T6) refuses pushes to any ref other than the task's own branch.
-- Calls to the pull request API other than opening one: commenting, closing, requesting reviewers, and submitting a review. If GitHub counts an approval from the App toward the required count, the App could approve a pull request someone else opened and then merge it. The proxy closes this (decision 1 below).
+- Merging a pull request into `main`. With 0 required approvals branch protection does not stop it; only the proxy does (decisions 1 and 3 below).
+- Calls to the pull request API other than opening one: commenting, closing, requesting reviewers, and submitting a review. Once approvals are required again, an approval from the App could count toward them. The proxy closes this (decision 1 below).
 
 ### Decisions
 
-Both approved by Tristan Secord, Dec 7 2026, on the ENG-7 pull request.
+Decisions 1 and 2 approved by Tristan Secord, Dec 7 2026, on the ENG-7 pull request.
 
 1. **Merges and approvals are blocked in the proxy, not by narrowing the App.** The App keeps `contents: write` and `pull_requests: write`. The proxy (ENG-8) denies the GitHub merge and review-approval API calls, for example `PUT /repos/*/pulls/*/merge` and `POST /repos/*/pulls/*/reviews` with event `APPROVE`.
 2. **The App gets no branch-protection bypass.** It is not added to any bypass list, and bypass stays off for it.
+3. **`main` requires 0 approvals while Tristan is the only developer** (Dec 7 2026). Branch protection still requires a pull request and blocks force pushes and deletions; `required_approving_review_count` is 0, and `require_last_push_approval` and `dismiss_stale_reviews` are off. With 0 approvals the App's token can merge a pull request, so blocking agent merges and approvals is enforced only by the proxy (ENG-8). Migration step: when a second developer joins, set 1 required approval and turn last-push approval back on.

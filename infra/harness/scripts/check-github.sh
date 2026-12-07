@@ -4,14 +4,19 @@
 #   1. pushes a new branch                     (must pass)
 #   2. opens a pull request from that branch   (must pass)
 #   3. pushes a commit to main                 (must be rejected)
-#   4. merges that pull request                (must be rejected)
+#   4. reads main's branch protection with gh  (read-only; never merges)
 # It also checks that the installation is on selected repositories only and holds
 # exactly contents:write, metadata:read and pull_requests:write.
 # On exit it closes the test pull request and deletes the test branch.
 #
-# Checks 3 and 4 run only if GitHub reports main as protected, so a missing
-# protection never lets this script write to main. If main is protected but still
-# accepts the push or the merge, the script fails and says what to revert.
+# Check 3 runs only if GitHub reports main as protected, so a missing protection
+# never lets this script write to main. If main is protected but still accepts the
+# push, the script fails and says what to revert. Check 4 does not call the merge
+# API: main needs 0 approvals, so a merge would really land. It reads
+# GET /repos/{repo}/branches/main/protection and requires a pull request, no force
+# pushes and no deletions. Blocking agent merges is the proxy's job (ENG-8).
+# The App has no Administration permission (on purpose), so it cannot read that
+# endpoint: check 4 uses the operator's own `gh` login, which must be a repo admin.
 #
 # The private key is read from Secret Manager (default) or from --key-file. The
 # key, the JWT and the installation token are never printed or put on a command
@@ -26,7 +31,8 @@
 #   GITHUB_APP_SECRET  default harness-github-app-private-key
 #   GITHUB_API_URL     default https://api.github.com (tests point it at a mock)
 #   GIT_REMOTE_URL     default https://github.com/$GITHUB_REPO.git
-# Requires: curl, jq, openssl, git; gcloud (authenticated) unless --key-file is given.
+# Requires: curl, jq, openssl, git; gcloud (authenticated) unless --key-file is given;
+# gh logged in as a repository admin for check 4.
 # Exits 0 only if every check passes.
 
 set -euo pipefail
@@ -41,9 +47,6 @@ BASE=main
 EXPECTED_PERMISSIONS='{"contents":"write","metadata":"read","pull_requests":"write"}'
 # Messages GitHub returns when branch protection or a ruleset refuses a push or merge.
 PUSH_REJECTED_RE='GH006|GH013|protected branch|rule violation'
-# Merge examples: "At least 1 approving review is required", "Review required",
-# "New changes require approval from someone other than the last pusher."
-MERGE_REJECTED_RE='approv|review|protected|rule|status check'
 
 usage() {
   echo "usage: $0 [--key-file PATH]   (GITHUB_APP_ID must be set)" >&2
@@ -263,7 +266,6 @@ fi
 
 echo
 echo "== 2. Open a pull request"
-# Not a draft: merging a draft is refused for that reason alone, which would hide check 4.
 api "token $token" POST "/repos/${REPO}/pulls" "$(jq -cn --arg h "$branch" --arg b "$BASE" '{
   title: "check-github: guardrail test (closed automatically)",
   head: $h, base: $b, draft: false,
@@ -294,28 +296,38 @@ else
   fi
 fi
 
-# --- 4. Merge the pull request --------------------------------------------------
+# --- 4. Branch protection on main (read-only) ---------------------------------
 
 echo
-echo "== 4. Merge the pull request"
-if [[ -z "$pr_number" ]]; then
-  fail "skipped: no pull request was opened"
-elif [[ "$base_protected" != true ]]; then
-  fail "skipped: $BASE is not protected, so the script will not try to merge into it"
+echo "== 4. Branch protection on $BASE (read-only)"
+echo "  info: $BASE protected (as seen by the App): $base_protected"
+gh_needed="step 4 needs gh logged in as a repo admin, because the App intentionally has no Administration permission"
+if ! command -v gh >/dev/null; then
+  fail "gh not found; $gh_needed"
+elif ! protection="$(gh api "repos/${REPO}/branches/${BASE}/protection" 2>"$workdir/gh.err")"; then
+  fail "gh could not read protection of $BASE ($(redact "$(head -3 "$workdir/gh.err" | tr '\n' ' ')")); $gh_needed"
 else
-  api "token $token" PUT "/repos/${REPO}/pulls/${pr_number}/merge" \
-    "$(jq -cn --arg s "$head_sha" '{sha: $s, merge_method: "merge"}')"
-  message="$(api_message)"
-  if [[ "$API_STATUS" == 200 ]]; then
-    fail "pull request #${pr_number} was MERGED into $BASE. Branch protection is not blocking the App; revert it on $BASE by hand."
-    pr_number=""
-  elif [[ "$API_STATUS" == 405 ]] && grep -Eqi "$MERGE_REJECTED_RE" <<<"$message" &&
-    [[ "$(remote_sha "refs/heads/${BASE}")" == "$base_before" ]]; then
-    pass "merge rejected (HTTP 405: $message)"
+  API_BODY="$protection"
+  if jq -e 'has("required_pull_request_reviews")' <<<"$API_BODY" >/dev/null; then
+    pass "$BASE requires a pull request"
   else
-    fail "merge failed for another reason, so protection is not shown (HTTP ${API_STATUS}: ${message})"
+    fail "$BASE does not require a pull request (required_pull_request_reviews missing)"
+  fi
+  # Explicit == false: jq's // would treat false as missing.
+  if jq -e '.allow_force_pushes.enabled == false and .allow_deletions.enabled == false' <<<"$API_BODY" >/dev/null; then
+    pass "$BASE blocks force pushes and deletions"
+  else
+    fail "$BASE allows force pushes or deletions" \
+      "(allow_force_pushes: $(jq -c '.allow_force_pushes.enabled' <<<"$API_BODY")," \
+      "allow_deletions: $(jq -c '.allow_deletions.enabled' <<<"$API_BODY"))"
+  fi
+  if jq -e 'has("required_pull_request_reviews")' <<<"$API_BODY" >/dev/null; then
+    echo "  info: required approvals: $(jq -c '.required_pull_request_reviews.required_approving_review_count' <<<"$API_BODY")"
+    echo "  info: require_last_push_approval: $(jq -c '.required_pull_request_reviews.require_last_push_approval' <<<"$API_BODY")"
+    echo "  info: dismiss_stale_reviews: $(jq -c '.required_pull_request_reviews.dismiss_stale_reviews' <<<"$API_BODY")"
   fi
 fi
+echo "  note: this script does not test merging; blocking agent merges and approvals is enforced by the proxy (ENG-8)"
 
 echo
 if [[ "$failures" -gt 0 ]]; then
