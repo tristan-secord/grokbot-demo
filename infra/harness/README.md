@@ -2,6 +2,23 @@
 
 Terraform for the harness described in `grokbot/plans/ai-agent-harness.md`. This folder currently holds the foundation (ticket T1, Linear ENG-2). Later tickets add the network, image, task VMs and proxy.
 
+## Files
+
+One Terraform root module, split by area. Splitting or moving blocks between these files does not change any resource address.
+
+| File | Contents |
+| --- | --- |
+| `versions.tf` | Terraform and provider versions, the partial `gcs` backend, the `google` provider. |
+| `variables.tf` | Input variables (`project_id`, `region`, `firestore_database_id`). |
+| `outputs.tf` | Outputs: bucket names, Firestore database, secret IDs, service account emails. |
+| `apis.tf` | Project services (`google_project_service.this`). |
+| `storage.tf` | Session-state and logs buckets. |
+| `firestore.tf` | The harness Firestore database. |
+| `secrets.tf` | Secret Manager containers and the proxy's per-secret `secretAccessor` bindings. |
+| `iam.tf` | Service accounts (`harness-proxy`, `harness-task-vm`). |
+| `backend.hcl.example`, `terraform.tfvars.example` | Templates for the git-ignored `backend.hcl` and `terraform.tfvars`. |
+| `scripts/` | Post-apply checks: `check-state.sh`, `check-iam.sh`, `check-quotas.sh`. |
+
 ## What T1 creates
 
 All in project `spaces-poc-513618` by default (`var.project_id`).
