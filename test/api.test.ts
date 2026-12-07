@@ -44,4 +44,37 @@ describe("HTTP API", () => {
       await close(server);
     }
   });
+
+  it("reports priceAgeDays on every position and symbol row", async () => {
+    type Row = { symbol: string; priceAsOf: string | null; priceAgeDays: number | null };
+    const server = createApiServer();
+    const port = await listen(server);
+    try {
+      const fetchRows = async (query: string) => {
+        const response = await fetch(`http://127.0.0.1:${port}/positions${query}`);
+        expect(response.status).toBe(200);
+        return (await response.json()) as { positions: Row[]; bySymbol: Row[] };
+      };
+
+      const current = await fetchRows("");
+      for (const row of [...current.positions, ...current.bySymbol]) {
+        expect(row.priceAgeDays).toBe(0);
+      }
+
+      const stale = await fetchRows("?asOf=2026-11-29");
+      const expected: Record<string, number> = { NVDA: 87, AAPL: 89, MSFT: 89, VTI: 89, JNJ: 89 };
+      for (const rows of [stale.positions, stale.bySymbol]) {
+        for (const [symbol, age] of Object.entries(expected)) {
+          const row = rows.find((candidate) => candidate.symbol === symbol);
+          expect(row?.priceAgeDays).toBe(age);
+          expect(typeof row?.priceAgeDays).toBe("number");
+        }
+        for (const row of rows) {
+          expect(row.priceAgeDays === null).toBe(row.priceAsOf === null);
+        }
+      }
+    } finally {
+      await close(server);
+    }
+  });
 });
