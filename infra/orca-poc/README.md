@@ -49,7 +49,7 @@ On the VM:
 | --- | --- |
 | `/opt/orca` | Orca server tarball `v1.4.299`, root-owned. CLI: `/opt/orca/bin/orca-ide` (on Linux the CLI is `orca-ide`; a bare `orca` can be the GNOME screen reader). It bundles its own Node 24 runtime. |
 | `/usr/local/bin/{node,npm,npx,claude,gh}` | Node.js `26.14.0` (for Claude Code), Claude Code `2.1.332`, gh `2.106.1`. |
-| `orca.service` | `User=orca`, `Restart=always`, enabled (survives reboot), `NoNewPrivileges`, `ProtectSystem=full`. Runs `orca-ide serve --port 6768 --bind 127.0.0.1 --no-pairing --refuse-public --project-root /var/lib/orca/workspace`. |
+| `orca.service` | `User=orca`, `Restart=always`, enabled (survives reboot), `NoNewPrivileges`, `ProtectSystem=full`. Runs `orca-ide serve --port 16768 --bind 127.0.0.1 --no-pairing --refuse-public --project-root /var/lib/orca/workspace`. |
 | `/etc/orca/orca.env` | Non-secret service environment (0644): `ORCA_USER_DATA_PATH=/var/lib/orca/profile`, `ORCA_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1`, `ORCA_BACKGROUND_LAUNCH=1`, `DISABLE_AUTOUPDATER=1` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` (Claude Code), port, bind, `PATH`. |
 | `/etc/orca/secrets.env` | root:root 0600, rewritten on every service start: `ANTHROPIC_API_KEY`, `GH_TOKEN` and `GITHUB_TOKEN`, `SLACK_TOKEN`, `LINEAR_API_KEY` for each secret that has an enabled version. Loaded by systemd into the service environment, so Claude Code and gh in Orca terminals see them. |
 | `/etc/orca/managed-policy.json` | `{"disableUpdates": true, "disableTelemetry": true}`; see "Updates and telemetry". |
@@ -64,7 +64,7 @@ On the VM:
 | `subnet_cidr` | `10.60.0.0/24` | |
 | `machine_type`, `boot_disk_size_gb`, `boot_image` | `e2-standard-4`, `50`, `debian-cloud/debian-12` | The scripts assume Debian 12 (gcloud preinstalled, apt). |
 | `orca_version`, `orca_sha256` | `1.4.299`, `76dd881e…eb53d` | Install fails if the tarball's sha256 differs. |
-| `orca_port` | `6768` | An arbitrary choice; it is also Orca's own default port. |
+| `orca_port` | `16768` | Not 6768, which is the Orca desktop app's own default port and is taken on any laptop running the app. |
 | `orca_bind_address` | `127.0.0.1` | Literal IP only. Loopback plus an SSH forward is Orca's safe default. |
 | `orca_allow_public_clients` | `false` | `--refuse-public` when false, `--allow-public` when true. See "Reaching Orca". |
 | `node_version`, `node_sha256` | `26.14.0`, `a7fa9204…4341c` | nodejs.org `linux-x64.tar.gz`. |
@@ -133,14 +133,14 @@ The loader accepts single-line values made of `A-Z a-z 0-9 . _ : / + = -` (every
 
 ## Reaching Orca from a laptop
 
-Orca listens on `127.0.0.1:6768` on the VM. Forward it over SSH through IAP (Terraform prints this as `ssh_tunnel_command`):
+Orca listens on `127.0.0.1:16768` on the VM. Forward it over SSH through IAP (Terraform prints this as `ssh_tunnel_command`):
 
 ```bash
 gcloud compute ssh orca-poc-vm --project spaces-poc-513618 --zone us-central1-a \
-  --tunnel-through-iap -- -N -L 6768:127.0.0.1:6768
+  --tunnel-through-iap -- -N -L 16768:127.0.0.1:16768
 ```
 
-Use the same local port (6768): the pairing link names `ws://127.0.0.1:6768`.
+Use the same local port (16768): the pairing link names `ws://127.0.0.1:16768`.
 
 Get a pairing link (the service runs with `--no-pairing`, so no link is ever written to the journal; this asks the running server for one with `orca-ide pair`):
 
@@ -156,14 +156,14 @@ It prints JSON and keeps a copy in `/var/lib/orca/pairing.json` (root only). `re
 
 List or revoke paired clients on the VM: `sudo -u orca env HOME=/var/lib/orca/home ORCA_USER_DATA_PATH=/var/lib/orca/profile /opt/orca/bin/orca-ide pair devices` (and `pair revoke <id>`).
 
-`gcloud compute start-iap-tunnel orca-poc-vm 6768 --local-host-port=localhost:6768` does **not** work with the default bind: IAP connects to the VM's internal IP, not loopback. It works only with `orca_bind_address = "0.0.0.0"` (or the internal IP), and then Orca sees clients from 35.235.240.0/20, which it treats as public, so it also needs `orca_allow_public_clients = true`. The firewall already allows the Orca port from the IAP range for that case. Prefer the SSH forward.
+`gcloud compute start-iap-tunnel orca-poc-vm 16768 --local-host-port=localhost:16768` does **not** work with the default bind: IAP connects to the VM's internal IP, not loopback. It works only with `orca_bind_address = "0.0.0.0"` (or the internal IP), and then Orca sees clients from 35.235.240.0/20, which it treats as public, so it also needs `orca_allow_public_clients = true`. The firewall already allows the Orca port from the IAP range for that case. Prefer the SSH forward.
 
 ## Verify
 
 On the VM (`gcloud compute ssh orca-poc-vm --project spaces-poc-513618 --zone us-central1-a --tunnel-through-iap`):
 
 ```bash
-sudo journalctl -u google-startup-scripts --no-pager | grep orca-poc   # install log; ends "done: Orca 1.4.299 on 127.0.0.1:6768"
+sudo journalctl -u google-startup-scripts --no-pager | grep orca-poc   # install log; ends "done: Orca 1.4.299 on 127.0.0.1:16768"
 systemctl status orca
 sudo journalctl -u orca --no-pager -n 100   # orca-poc-load-secrets lines say which secrets loaded or are not populated yet
 

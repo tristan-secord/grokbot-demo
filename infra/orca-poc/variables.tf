@@ -63,9 +63,9 @@ variable "orca_sha256" {
 }
 
 variable "orca_port" {
-  description = "TCP port of orca-ide serve. 6768 is an arbitrary choice (it is also Orca's own default)."
+  description = "TCP port of orca-ide serve on the VM. Not 6768: that is the Orca desktop app's own default port, so a laptop running the app can't forward 6768 to the VM."
   type        = number
-  default     = 6768
+  default     = 16768
 }
 
 variable "orca_bind_address" {
