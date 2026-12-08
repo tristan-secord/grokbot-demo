@@ -58,11 +58,13 @@ install -d -m 0755 -o orca -g orca /var/lib/orca/workspace
 printf '%s\n' '{"disableUpdates": true, "disableTelemetry": true}' >"$WORK/managed-policy.json"
 install -m 0644 -o root -g root "$WORK/managed-policy.json" /etc/orca/managed-policy.json
 
-# --- git (Orca works on git repositories and worktrees) ----------------------
-if ! command -v git >/dev/null 2>&1; then
-  log "installing git from the Debian archive"
+# --- OS packages: git (Orca works on git repositories and worktrees) and
+# libatomic1 (the official Node.js linux-x64 build links against it; the
+# Debian 12 GCE image doesn't ship it) ---------------------------------------
+if ! command -v git >/dev/null 2>&1 || ! ldconfig -p | grep -q 'libatomic\.so\.1'; then
+  log "installing git and libatomic1 from the Debian archive"
   DEBIAN_FRONTEND=noninteractive apt-get update -q
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends git
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends git libatomic1
 fi
 
 # --- Node.js (pinned, from nodejs.org) ---------------------------------------
