@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Installs (or updates) the Alerts EM bot's files, the grokbot-demo project and the (disabled)
-# schedule on the Orca POC server. Run from your laptop, in this repo, AFTER you created the bot
-# named "Alerts EM" in the Orca app.
+# Installs (or updates) the Alerts EM bot's files and its (disabled) schedule on the Orca POC
+# server. The Developer bot (grokbot/orca/developer) should exist too: the EM hands tickets to it.
+# Run from your laptop, in this repo, AFTER you created the bot named "Alerts EM" in the Orca app.
 #   ./grokbot/orca/alerts-em/install.sh
 # Needs gcloud signed in with IAP access to the VM. No secret is printed or copied.
 set -euo pipefail

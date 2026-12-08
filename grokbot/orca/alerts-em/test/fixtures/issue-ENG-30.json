@@ -1,0 +1,1 @@
+{"ok": true, "result": {"issue": {"identifier": "ENG-30", "title": "t", "url": "u", "state": {"name": "Todo", "type": "unstarted"}, "project": {"name": "Position Alerts"}, "assignee": {"name": "Tristan"}, "labels": [], "description": "x"}, "relations": [], "comments": []}}

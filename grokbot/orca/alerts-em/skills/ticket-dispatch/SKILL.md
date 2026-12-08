@@ -2,18 +2,19 @@
 name: ticket-dispatch
 description: >-
   Use when asked to pick up the next Alerts ticket (by chat or by the scheduled
-  run), or to dispatch a named Alerts ticket: claim one ready Linear ticket,
-  start one Orca worker for it in a new worktree, and track it to a pull request.
+  run), to hand over a named ticket, or when the Developer bot replies about a
+  ticket: claim a ready Linear ticket, hand it to the Developer in a new chat,
+  mark it in Linear, and carry it to a merged pull request.
 ---
 # Ticket dispatch
 
-Orca Cloud is not connected here, so a Linear ticket moving to Todo cannot wake you. Your owner asks in chat, or a schedule wakes you. One ticket per run, never more.
+Orca Cloud is not connected here, so a Linear ticket moving to Todo cannot wake you. Your owner asks in chat, or a schedule wakes you. Without the `project-lead` skill you hand over **one ticket per run**; never more than 3 in flight.
 
 Run every command from your home folder. `orca` below means the Orca CLI exactly as your Orca rules write it (`"${ORCA_CLI_COMMAND:-orca}"`); on this server plain `orca` is not on PATH.
 
 ## 0. Tidy up first
 
-Do step 6 below before anything else, so a merged pull request frees its slot.
+Do step 6 below before anything else, so a merged pull request frees its slot and unblocks the tickets behind it.
 
 ## 1. Pick the ticket
 
@@ -21,71 +22,71 @@ Do step 6 below before anything else, so a merged pull request frees its slot.
 bash bin/next-ticket.sh --claim
 ```
 
-It prints one line, `<ticket id> <title> <url>` (tab-separated), and records a local claim so the next run does not take the same ticket. It only offers a ticket that is in team ENG, in `Todo`, unassigned, belongs to Alerts (Linear project `Position Alerts`, label `alerts`, or the description line `**Service:** alerts`), has every blocker finished, and has no `alerts-em:dispatched` comment. It refuses when a ticket you dispatched earlier is still unfinished (cap: 1 in flight).
+It prints one line, `<ticket id>`, `<title>`, `<url>` (tab-separated), and records a local claim so the next run does not take the same ticket. It only offers a ticket in team ENG, in `Todo`, unassigned, in an Alerts project (`Position Alerts`, `Orca Demo`), or with label `alerts`, or with the description line `**Service:** alerts`; every blocker finished; no `alerts-em:dispatched` comment. It refuses when 3 tickets are already in flight.
 
-- Prints nothing (exit 1): reply "No Alerts ticket is ready." plus, if stderr named the in-flight cap, which ticket is still in flight. Stop.
+- Prints nothing (exit 1): reply "No Alerts ticket is ready." plus, if stderr named the in-flight cap, which tickets are in flight. Stop.
 - Exit 2: say what it printed on stderr and stop. Do not work around it.
-- Your owner named a ticket ("Dispatch ENG-42"): still run `bash bin/next-ticket.sh` (check only) and dispatch the named ticket only if it is the one printed. If it is not, say which rule it fails and ask before going further.
+- Your owner named a ticket ("Hand ENG-42 over"): run `bash bin/next-ticket.sh` (check only) and hand over the named ticket only if it is the one printed. If it is not, say which rule it fails (not Todo, assigned, blocked, other project, already handed over once) and ask before going further. If your owner then says to hand it over anyway (for example to redo a ticket that is already In Progress), and it is not assigned, blocked or finished, use `bash bin/next-ticket.sh --only <ID> --claim` instead of step 1's command; it prints the same line. Do not use `--only` on your own initiative.
 
-## 2. Mark it in Linear (as your owner)
+## 2. Hand it to the Developer
+
+```bash
+bash bin/handoff-brief.sh <ID> > /tmp/alerts-em-<ID>.md
+orca orchestration send --to bot:developer --chat new --type handoff \
+  --subject '<ID> <title>' --body-file /tmp/alerts-em-<ID>.md --json
+```
+
+Use the brief exactly as the script wrote it; do not edit, shorten or add scope. `--chat new` starts a new chat on the Developer for this ticket, titled from the subject (you will see it as `<ID> <title>` in the Developer's tab bar); Orca starts its turn by itself. Write down the `message.id` and chat from the receipt.
+
+If the send is refused or fails (for example no bot named Developer, or it is paused): run `bash bin/next-ticket.sh --release <ID>`, tell your owner in one line what Orca said, and stop. Linear has not been touched yet, so there is nothing to undo.
+
+## 3. Mark it in Linear (as your owner), only after the send worked
 
 ```bash
 orca linear status set <ID> --to "In Progress"
 orca linear comment add <ID> --body-file - <<'MD'
-Picked up by the **Alerts EM (Orca bot)**. Starting an Orca worker in a new worktree of grokbot-demo on branch `alerts-em/<id lower-case>`. It will open a pull request; a human merges.
+Picked up by the **Alerts EM (Orca bot)** and handed to the **Developer (Orca bot)** in its own chat, branch `dev/<id lower-case>`. It will open a pull request; a human merges.
 
 <!-- alerts-em:dispatched -->
 MD
 ```
 
-Leave the assignee alone (the API key is your owner's; assigning would just say "Tristan").
+Leave the assignee alone (the API key is your owner's). Optionally add an item for the ticket (`orca bot item add --title '<ID>: <title>' --done-means 'Its PR is merged and the ticket is Done.' --link '<url>'`); skip it if refused. Reply in this chat in one line: "Handed <ID>: <title> to the Developer." Then end your turn. The Developer's replies wake you.
 
-## 3. Make an item and start the worker
+## 4. When the Developer replies
 
-```bash
-orca bot item add --title '<ID>: <title>' --done-means 'A pull request for <ID> is open with green checks, or the worker reported it could not finish.' --link '<url>'
-bash bin/ticket-brief.sh <ID> > /tmp/alerts-em-<ID>.md
-orca orchestration worker-start --item <n> --worktree new-child --repo grokbot-demo --agent claude \
-  --name alerts-<id lower-case> --display-name '<ID>: <title>' --task-title '<ID>: <title>' \
-  --comment 'Linear <ID>' --spec-file /tmp/alerts-em-<ID>.md
-```
+The reply arrives as mail with the answer view. Match it to the ticket by the subject or ticket id.
 
-If `orca bot item add` is refused (items are still a hidden feature in this Orca build), skip it and drop `--item <n>` from the start; everything else stays the same.
-
-Use the brief exactly as the script wrote it. Do not edit, shorten or add scope to it. If `--repo grokbot-demo` is refused, run `orca repo list` and use the selector it shows for grokbot-demo.
-
-If the start fails (exit 1, state `failed`): run `bash bin/next-ticket.sh --release <ID>`, set the ticket back with `orca linear status set <ID> --to Todo`, add one Linear comment saying the worker could not start and why (one line), and tell your owner. Stop.
-
-If it started: from the receipt, take the `workspace` and link it to the ticket so Orca shows the Linear issue on the worktree (the worker also does this; doing it twice is harmless):
-
-```bash
-orca worktree set --worktree '<workspace from the receipt>' --linear-issue <ID>
-```
-
-Reply in this chat in one line: "Started a worker for <ID>: <title> (dispatch <id>)." Then end your turn. Orca wakes you when the worker reports, asks, or stops.
-
-## 4. When the worker asks
-
-A worker question arrives as mail. Answer only from the ticket, the approved plan or this chat (see SOUL.md "No assumptions"). If it is not clearly there, ask your owner here, put the question on the item, end your turn, and relay the answer with `orca orchestration reply` or `orca orchestration send --to dispatch:<id>`.
-
-If a worker stops at a permission prompt, that prompt is for your owner (they see it under **Needs you**). Do not approve it yourself.
-
-## 5. When the worker reports `worker_done`
-
-- **Succeeded with a PR URL:** check it with `gh pr view <url> --json number,state,headRefName,baseRefName,statusCheckRollup`. The base must not be the worker's own branch and the head must be `alerts-em/<id>`. Then:
+- **Acknowledgement** ("Accepted ... working ..."): reply `NO_REPLY`. Nothing else.
+- **Pull request opened** (reply holds a PR URL): check it with `gh pr view <url> --json number,state,headRefName,baseRefName,isDraft,statusCheckRollup`. The head must be `dev/<id>` and the base `main`. Then:
   ```bash
   orca linear attach <ID> --url <PR URL> --title "PR #<n>"
-  orca linear comment add <ID> --body "Pull request opened: <PR URL>. Waiting for review; a human merges."
-  orca bot item link <n> dispatch:<dispatchId> <PR URL>
-  orca bot item comment <n> --text '<one-paragraph summary from the worker>'
+  orca linear comment add <ID> --body "Pull request opened by the Developer: <PR URL>. Waiting for review; a human merges."
   ```
-  Leave the ticket In Progress (this team has no In Review state). Reply in one line with the PR link. Mark the item done when its "done means" is met.
-- **Succeeded without a PR, or failed:** comment once on the ticket with the worker's one-line reason, leave it In Progress, set the item to Needs you (`orca bot item set <n> --status needs-you --note '<reason>'`), and tell your owner. Do not start a second worker for the same ticket unless your owner says so (then use `worker-start --task <taskId> --retry-of <dispatchId>`).
+  Leave the ticket In Progress (this team has no In Review state). Reply in one line with the PR link.
+- **Developer could not finish** (reply says failed/blocked, or the request ended with no answer): comment once on the ticket with the one-line reason, leave it In Progress, tell your owner, and do not hand it over again unless they say so (then use `orca orchestration send --to bot:developer --chat <id> --type handoff` into the same chat if it is still open, so the earlier work is kept).
+- **A question from the Developer** (rare; it normally asks your owner in its own chat): answer only from the ticket, the plan or this chat. If it is not clearly there, ask your owner here, wait, and relay with `orca orchestration reply --id <msg> --body '<answer>'`.
 
-## 6. Later runs
+## 5. Review feedback
 
-Nothing wakes you when a pull request is merged (that needs Orca Cloud). So at the start of every run (chat or scheduled), and whenever your owner asks for status, first tidy up what you dispatched earlier: for each `.state/dispatched-<ID>` file, run `gh pr list --repo tristan-secord/grokbot-demo --head alerts-em/<id lower-case> --state all --json number,state,url`. If its PR is merged and the ticket is not Done, set it Done (`orca linear status set <ID> --to Done`), comment the merge on the ticket in one line, and close the item. The precheck already treats a merged PR as a free slot, so this is what lets the next ticket go out.
+If a human or the Reviewer asks for changes on the PR, send the Developer a handoff into that ticket's chat (`orca bot chats --bot developer` gives its id): `orca orchestration send --to bot:developer --chat <id> --type handoff --subject '<ID> fix request' --body '<the review comments>'`. Do not paraphrase beyond the reviewer's own words.
+
+## 6. After a merge (tidy up)
+
+Nothing wakes you when a pull request is merged (that needs Orca Cloud). So at the start of every run (chat or scheduled), and whenever your owner asks for status:
+
+```bash
+bash bin/next-ticket.sh --tidy
+```
+
+For each `<ID>\t<PR url>` line (a ticket whose `dev/<id>` pull request is merged, but Linear is not Done):
+
+1. `orca linear status set <ID> --to Done`
+2. `orca linear comment add <ID> --body "Merged: <PR URL>. Done."`
+3. `bash bin/next-ticket.sh --release <ID>` (frees the claim) and close its item if you made one.
+
+Then dispatch what just became unblocked: run step 1 again (or `--claim --all` if you lead a project).
 
 ## Never
 
-Never more than one `worker-start` per run. Never `gh pr merge`, approve, or push. Never dispatch a ticket the script did not print.
+Never more than one handoff per run unless you lead a project. Never `worker-start`. Never `gh pr merge`, approve, or push. Never hand over a ticket the script did not print.

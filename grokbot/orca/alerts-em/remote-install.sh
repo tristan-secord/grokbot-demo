@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Runs ON the Orca server, as root (install.sh calls it with sudo). Installs or updates the
-# Alerts EM bot's files, makes sure grokbot-demo is checked out and registered as an Orca project
-# (workers need it for their worktrees), makes sure Orca's own Linear connection exists, and
+# Alerts EM bot's files, makes sure Orca's own Linear connection exists, and
 # creates the "Pick up next Alerts ticket" schedule DISABLED. Safe to re-run: it never touches
 # MEMORY.md, chats, .state/ (dispatch claims), or whether you enabled the schedule.
 #
@@ -10,12 +9,13 @@
 #
 # Usage: sudo bash remote-install.sh <dir holding SOUL.md, skills/, bin/, claude/>
 # Env:   SKIP_AUTOMATION=1  do not create/edit the automation   (tests)
-#        SKIP_REPO=1        do not clone/register grokbot-demo   (tests)
+#        SKIP_DEVELOPER_CHECK=1 do not look for the Developer bot (tests)
 #        SKIP_LINEAR=1      do not connect Linear                (tests)
 #        BOTS_ROOTS         folders to search for bot homes      (tests)
 #        OWNER              user that owns the bot files (default orca)
 #        ALERTS_TEAM, ALERTS_PROJECTS, ALERTS_LABELS, READY_STATES, MAX_IN_FLIGHT
-#                           written to bin/next-ticket.conf when set (else defaults in the script)
+#                           written to bin/next-ticket.conf when set (else the script's defaults:
+#                           projects 'Position Alerts,Orca Demo', label alerts, state Todo, cap 3)
 set -euo pipefail
 
 src="${1:?usage: remote-install.sh <source dir>}"
@@ -24,11 +24,9 @@ AUTOMATION_NAME="Pick up next Alerts ticket"
 SCHEDULE="${ALERTS_SCHEDULE:-*/30 * * * *}"
 ROOTS="${BOTS_ROOTS:-/var/lib/orca/profile/bots /var/lib/orca/home/.orca/bots}"
 OWNER="${OWNER:-orca}"
-REPO_URL="https://github.com/tristan-secord/grokbot-demo.git"
-REPO_DIR="${REPO_DIR:-/var/lib/orca/workspace/grokbot-demo}"
 SECRETS=/etc/orca/secrets.env
 
-[[ -f "$src/SOUL.md" && -d "$src/skills" && -f "$src/bin/next-ticket.sh" && -f "$src/bin/ticket-brief.sh" && -f "$src/claude/settings.json" ]] \
+[[ -f "$src/SOUL.md" && -d "$src/skills" && -f "$src/bin/next-ticket.sh" && -f "$src/bin/handoff-brief.sh" && -f "$src/claude/settings.json" ]] \
   || { echo "install: $src is missing SOUL.md, skills/, bin/ or claude/settings.json" >&2; exit 1; }
 
 as_owner() { runuser -u "$OWNER" -- env HOME=/var/lib/orca/home "$@"; }
@@ -65,10 +63,15 @@ for skill in "$src"/skills/*/; do
   cp -r "$skill" "$home/skills/$s"
 done
 install -m 0755 "$src/bin/next-ticket.sh" "$home/bin/next-ticket.sh"
-install -m 0755 "$src/bin/ticket-brief.sh" "$home/bin/ticket-brief.sh"
+install -m 0755 "$src/bin/handoff-brief.sh" "$home/bin/handoff-brief.sh"
+rm -f "$home/bin/ticket-brief.sh"   # name used by the first version
 install -m 0644 "$src/claude/settings.json" "$home/.claude/settings.json"
 conf_vars=(ALERTS_TEAM ALERTS_PROJECTS ALERTS_LABELS READY_STATES MAX_IN_FLIGHT)
-if [[ -n "${ALERTS_TEAM:-}${ALERTS_PROJECTS:-}${ALERTS_LABELS:-}${READY_STATES:-}${MAX_IN_FLIGHT:-}" ]]; then
+if [[ -n "${ALERTS_TEAM:-}${ALERTS_PROJECTS:-}${ALERTS_LABELS:-}${READY_STATES:-}${MAX_IN_FLIGHT:-}" || ! -f "$home/bin/next-ticket.conf" ]]; then
+  # First install: write the defaults explicitly so they are visible and editable. Later installs
+  # only rewrite the file when you pass overrides.
+  ALERTS_PROJECTS="${ALERTS_PROJECTS:-Position Alerts,Orca Demo}"
+  MAX_IN_FLIGHT="${MAX_IN_FLIGHT:-3}"
   : >"$home/bin/next-ticket.conf"
   for v in "${conf_vars[@]}"; do
     [[ -n "${!v:-}" ]] && printf '%s=%q\n' "$v" "${!v}" >>"$home/bin/next-ticket.conf"
@@ -78,42 +81,9 @@ fi
 chown -R "$OWNER:$(id -gn "$OWNER")" "$home/SOUL.md" "$home/skills" "$home/bin" "$home/.state" "$home/.claude"
 echo "install: files copied"
 
-# 3. grokbot-demo checkout, registered as an Orca project (workers make their worktrees from it).
-if [[ "${SKIP_REPO:-0}" != 1 ]]; then
-  if [[ ! -d "$REPO_DIR/.git" ]]; then
-    install -d -o "$OWNER" -g "$(id -gn "$OWNER")" "$(dirname "$REPO_DIR")"
-    as_owner git clone --quiet "$REPO_URL" "$REPO_DIR"
-    echo "install: cloned grokbot-demo into $REPO_DIR"
-  fi
-  # Repo-local git settings, shared by every worktree made from this checkout.
-  as_owner git -C "$REPO_DIR" config user.name "Orca worker (orca-poc)"
-  as_owner git -C "$REPO_DIR" config user.email "10170100+tristan-secord@users.noreply.github.com"
-  # gh reads GH_TOKEN from the Orca service environment at push time; nothing is stored on disk.
-  as_owner git -C "$REPO_DIR" config --unset-all credential.https://github.com.helper || true
-  as_owner git -C "$REPO_DIR" config --add credential.https://github.com.helper ""
-  as_owner git -C "$REPO_DIR" config --add credential.https://github.com.helper "!/usr/local/bin/gh auth git-credential"
-  # Guard: refuse any push to main/master from this checkout or its worktrees.
-  hook="$REPO_DIR/.git/hooks/pre-push"
-  cat >"$hook" <<'HOOK'
-#!/bin/sh
-# Installed by grokbot/orca/alerts-em/remote-install.sh: Orca workers never push to main.
-while read -r local_ref local_sha remote_ref remote_sha; do
-  case "$remote_ref" in
-    refs/heads/main|refs/heads/master)
-      echo "pre-push: pushing to ${remote_ref#refs/heads/} is not allowed from the Orca server. Push your own branch and open a pull request." >&2
-      exit 1 ;;
-  esac
-done
-exit 0
-HOOK
-  chmod 0755 "$hook"; chown "$OWNER:$(id -gn "$OWNER")" "$hook"
-  if orca repo list --json | jq -e --arg p "$REPO_DIR" '[.. | strings] | index($p) != null' >/dev/null; then
-    echo "install: grokbot-demo already registered in Orca"
-  else
-    orca repo add --path "$REPO_DIR" --kind git >/dev/null
-    echo "install: registered grokbot-demo in Orca"
-  fi
-  orca repo list
+# 3. The Developer bot receives the handoffs; warn (do not fail) when it does not exist yet.
+if [[ "${SKIP_DEVELOPER_CHECK:-0}" != 1 ]] && ! orca bot list --json 2>/dev/null | jq -e '[.. | strings | ascii_downcase] | index("developer") != null' >/dev/null; then
+  echo "install: WARNING no bot named 'Developer' yet. Create it in the Orca app and run grokbot/orca/developer/install.sh before the first handoff." >&2
 fi
 
 # 4. Orca's own Linear connection (orca linear does not read LINEAR_API_KEY from the environment).
@@ -132,7 +102,7 @@ fi
 
 # 5. The schedule. Created DISABLED; re-running never enables or disables it.
 # shellcheck disable=SC2016  # backticks are literal prompt text
-prompt='Pick up the next Alerts ticket. Follow your ticket-dispatch skill: tidy up merged work first, then run `bash bin/next-ticket.sh --claim` from your home folder and dispatch the one ticket it prints to a worker. If it prints nothing, reply "No Alerts ticket is ready." One ticket per run. Never merge, approve or push.'
+prompt='Pick up the next Alerts ticket. Follow your ticket-dispatch skill: tidy up merged work first (`bash bin/next-ticket.sh --tidy`), then run `bash bin/next-ticket.sh --claim` from your home folder and hand the one ticket it prints to the Developer bot. If there is nothing to hand over, reply "No Alerts ticket is ready." (or just report what you tidied). One ticket per run. Never merge, approve or push.'
 precheck="bash $home/bin/next-ticket.sh"
 id="$(orca automations list --json | jq -r --arg n "$AUTOMATION_NAME" '.result.automations[]? | select(.name==$n) | .id' | head -n1)"
 if [[ -n "$id" ]]; then

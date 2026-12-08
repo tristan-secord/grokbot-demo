@@ -1,67 +1,69 @@
 # Alerts EM bot for Orca (POC)
 
-The Grok Bot Alerts EM (`grokbot/bots/alerts-em.md` plus `ticket-breakdown`), rebuilt for the self-hosted Orca server (stablyai/orca 1.4.299 on `orca-poc-vm`). It picks up a ready Alerts ticket in Linear, starts **one Orca worker for it in a new git worktree of grokbot-demo**, and tracks the worker until its pull request is open. One ticket per run, at most one in flight. A human merges.
+The Grok Bot Alerts EM (`grokbot/bots/alerts-em.md` plus `ticket-breakdown`), rebuilt for the self-hosted Orca server (stablyai/orca 1.4.299 on `orca-poc-vm`). It picks up ready tickets in Linear, **hands each one to the Developer bot in a new chat** (`grokbot/orca/developer/`), keeps Linear up to date, and tracks the ticket to a merged pull request. It never writes code, never starts workers itself, and a human merges. Default: one ticket per run, at most 3 in flight.
 
 ## How the flow works in Orca
 
-1. **Trigger.** You type "Pick up the next Alerts ticket" in the bot's chat, or the (disabled by default) schedule fires every 30 minutes. The schedule's precheck, `bin/next-ticket.sh`, skips the run at no cost when nothing is ready.
-2. **Pick.** `bin/next-ticket.sh --claim` reads Linear through `orca linear` (Orca's own Linear connection on the server) and prints one ticket: team ENG, state **Todo**, unassigned, belongs to Alerts (project `Position Alerts`, label `alerts`, or the description line `**Service:** alerts`), every blocker finished, no `alerts-em:dispatched` comment, and fewer than 1 ticket already in flight. It writes a local claim so the next run can't take the same ticket.
-3. **Mark.** The bot sets the ticket to **In Progress** and comments "Picked up by the Alerts EM (Orca bot)…" with a hidden `alerts-em:dispatched` marker (as your Linear account).
-4. **Dispatch.** It adds an Orca item for the ticket, writes the brief with `bin/ticket-brief.sh` (ticket text + AGENTS.md rules + branch `alerts-em/<id>` + "never push main, never merge" + report with `worker_done`), and runs `orca orchestration worker-start --item <n> --worktree new-child --repo grokbot-demo --agent claude --spec-file …`. Orca creates a new worktree from the server's grokbot-demo checkout and starts Claude Code in it.
-5. **Watch it in the app.** The worker appears in the sidebar as a child workspace under the Alerts EM (named `alerts-<id>`, linked to the Linear issue), with its own chat/terminal. The bot's item shows it under **In progress**; any permission prompt from the worker lands under **Needs you** (the worker inherits the bot's Ask for approval mode).
-6. **Work.** The worker links its worktree to the ticket (`orca worktree set --linear-issue`), implements, runs `npm test` / `npm run typecheck`, pushes only `alerts-em/<id>`, opens a PR into `main` with `gh pr create`, and records the PR on the worktree. Questions go to the bot with `orca orchestration ask`; the bot answers from the ticket/plan or asks you.
-7. **Done.** The worker sends `worker_done` with the PR URL. Orca wakes the bot, which attaches the PR to the Linear ticket, comments once, links the PR on the item, and posts one line in chat.
-8. **After merge.** Nothing wakes the bot on a merge (no Orca Cloud). At the start of its next run it sees the merged PR, sets the ticket **Done**, closes the item, and the in-flight slot is free for the next ticket.
+1. **Trigger.** You type "Pick up the next Alerts ticket" in the bot's chat, or the (disabled by default) schedule fires every 30 minutes. The schedule's precheck, `bin/next-ticket.sh`, skips the run at no cost when there is nothing to hand over and nothing to tidy.
+2. **Pick.** `bin/next-ticket.sh --claim` reads Linear through `orca linear` and prints one ticket: team ENG, state **Todo**, unassigned, in an Alerts project (`Position Alerts` or `Orca Demo`), or labeled `alerts`, or with the description line `**Service:** alerts`; every blocker finished; no `alerts-em:dispatched` comment; fewer than 3 already in flight. It writes a local claim so the next run can't take the same ticket.
+3. **Hand over.** `bin/handoff-brief.sh` writes the brief from the ticket; the bot runs
+   `orca orchestration send --to bot:developer --chat new --type handoff --subject '<ENG-n> <title>' --body-file <brief> --json`.
+   Orca opens a new chat on the Developer (shown in its tab bar, titled with the subject) and starts its turn.
+4. **Mark.** Only after the send worked: set the ticket **In Progress** and comment "Picked up … handed to the Developer …" with the hidden `alerts-em:dispatched` marker (as your Linear account). (If the send fails, nothing in Linear changed and the claim is released.)
+5. **Developer works.** In that chat the Developer accepts, starts a Claude Code worker in a new worktree on branch `dev/<id>`, raises any question to you in that chat, and opens the PR (see `grokbot/orca/developer/README.md`).
+6. **PR comes back.** The Developer replies to the handoff with the PR URL. That reply wakes the EM, which checks the PR (`gh pr view`), attaches it to the ticket and comments once.
+7. **After merge.** A merge wakes nothing (no Orca Cloud). At the start of its next run the EM runs `next-ticket.sh --tidy`: for a merged `dev/<id>` PR it sets the ticket **Done**, comments, releases the claim, and hands over what just became unblocked. The schedule's precheck also passes when only tidying is left, so a scheduled run does this on its own.
+
+### Lead EM for a project
+
+Tell the bot "You lead the Orca Demo project." (skill `project-lead`). It treats the tickets already in that Linear project as the approved plan, saves one line to MEMORY.md, tells you which are ready/blocked/assigned, and hands over **every unblocked Todo ticket up to the cap of 3** (`next-ticket.sh --claim --all --project "Orca Demo"`). Each Developer reply, merge or status request makes it tidy up and hand over what became free. It answers a Developer question only from the ticket or from you (it asks you in its own chat, never guesses), never creates tickets, and never merges.
+
+## Does a handoff wake the Developer? Does the reply wake the EM? (from the Orca source, not yet seen live)
+
+- **Handoff → Developer: yes, automatically.** `orchestration send --to bot:<name> --chat new --type handoff` goes through `sendToBot` → `admitInNewChat` (`src/main/runtime/rpc/methods/orchestration/messaging/bot-request-send.ts`, `bot-request-conversation.ts`): Orca starts a new background chat on the Developer, titles it from `--subject`, stores the mail in it, and the post-commit `notifyMessageArrived` delivers it as that chat's first turn. Nothing is needed from you beyond the bot not being paused and bots being enabled on the server. Refused (nothing sent, receipt says why): bot missing or paused, the type is not `handoff|question|status`, or a worker (not a bot chat) is the sender. A repeat of the same send from the same turn is de-duplicated.
+- **Developer reply → EM: yes.** `orca orchestration reply --id <msg>` on a handoff is an *answer*: it is stored as mail to the sending chat and wakes it (`bot-request-view.ts`: "its answer comes back to you by mail … you pass it on"; `bot-request-send.ts` notes: "A question or handoff can take more than one reply (an acceptance, then the result), and each wakes the asker"). So the Developer sends an acceptance, then the PR result as a second reply to the same message. If a Developer turn ends with no answer at all and no work running for it, Orca wakes the EM to say so; the acceptance reply prevents a false "no answer" while the Developer waits for its worker or for you.
+- **Reply goes to the chat that sent the handoff.** If the EM run was a scheduled run (new chat per run), the reply wakes that run's chat, which is still the EM's. Use the chat or the Orca Demo scheduled chat, not a one-off terminal.
+- **Unknown until the first live run:** that Orca's turn limits or usage limits don't delay a wake; whether a reply to an EM chat that was closed (Home Chat replaced) is routed to the new Home Chat (the source says it falls back to the Home Chat for mail "about an item", not for plain replies). Keep the EM's chat open while tickets are in flight.
 
 ## Files
 
 | File | What it is | Lands in the bot's home as |
 | --- | --- | --- |
-| `SOUL.md` | Persona, where it reports, hard rules (one per run, never code / push / merge) | `SOUL.md` |
-| `skills/ticket-dispatch` | The pick → mark → dispatch → track procedure | `skills/ticket-dispatch/SKILL.md` |
+| `SOUL.md` | Persona, where it reports, hard rules (hand over, never code / start workers / push / merge, cap 3) | `SOUL.md` |
+| `skills/ticket-dispatch` | The pick → hand over → mark → track → tidy procedure | `skills/ticket-dispatch/SKILL.md` |
+| `skills/project-lead` | "You lead project X": hand over every unblocked Todo ticket up to the cap | `skills/project-lead/SKILL.md` |
 | `skills/ticket-breakdown` | Our ticket-breakdown, ported to `orca linear` (creating tickets from an approved plan) | `skills/ticket-breakdown/SKILL.md` |
-| `bin/next-ticket.sh` | Picks the next ticket; precheck and claim step; in-flight cap | `bin/next-ticket.sh` |
-| `bin/ticket-brief.sh` | Writes the worker brief from the Linear ticket | `bin/ticket-brief.sh` |
-| `claude/settings.json` | Claude Code deny rules for the bot (merge, review, push, `gh api`, clone) | `.claude/settings.json` |
-| `remote-install.sh`, `install.sh` | Copy the above, set up the grokbot-demo project, connect Linear if needed, create the disabled schedule | not copied |
-| `test/` | Offline tests with a fake `orca` (`bash test/run-tests.sh`; `sudo` adds installer tests) | not copied |
+| `bin/next-ticket.sh` | Picks tickets; precheck, claim, in-flight cap, `--tidy`, `--only` | `bin/next-ticket.sh` |
+| `bin/handoff-brief.sh` | Writes the Developer handoff from the Linear ticket | `bin/handoff-brief.sh` |
+| `claude/settings.json` | Claude Code deny rules for the bot (merge, review, push, `worker-start`, `gh api`, clone) | `.claude/settings.json` |
+| `remote-install.sh`, `install.sh` | Copy the above, connect Orca's Linear if needed, create the disabled schedule | not copied |
+| `test/` | Offline tests with a fake `orca` and `gh` (`bash test/run-tests.sh`; `sudo` adds installer tests) | not copied |
 
 ## Install
 
-1. **Create the bot in the Orca app**, connected to the POC server: sidebar **Bots** → **+** → **New bot** → **Start from scratch**.
-   - Name: `Alerts EM` (exactly; the installer finds the bot by this name)
-   - Who it is and what it does: `Picks up ready Alerts tickets in Linear and starts one Orca worker per ticket to open a pull request. Never writes code or merges.`
-   - Where it runs: **Change** → server `orca-poc-vm`, agent **Claude**. **Create**.
-   - If it greets you, don't answer yet; run the installer first.
-2. **Bot settings** (UI only): permission **Ask for approval**; **Who can ask**: only you; no connectors.
-3. **Run the installer** from this repo on your laptop:
-   ```
-   git pull && ./grokbot/orca/alerts-em/install.sh
-   ```
-   It copies the files, clones grokbot-demo to `/var/lib/orca/workspace/grokbot-demo` and registers it as an Orca project (workers need it), adds a `pre-push` hook there that refuses pushes to `main`, sets git to get credentials from `gh` (which uses the service's `GH_TOKEN`; nothing written to disk), connects Orca's Linear integration from `/etc/orca/secrets.env` if it isn't already, and creates the automation **Pick up next Alerts ticket** (`*/30 * * * *`, new chat per run, results to the bot's chat) **disabled**. Re-running never changes whether you enabled it.
-   Scope overrides (written to `bin/next-ticket.conf`): `ALERTS_PROJECTS`, `ALERTS_LABELS`, `READY_STATES`, `ALERTS_TEAM`, `MAX_IN_FLIGHT`, e.g. `ALERTS_LABELS=alerts,orca-demo ./grokbot/orca/alerts-em/install.sh`.
-4. In the app you should now see the **grokbot-demo** project on the server.
+1. **Create the bot in the Orca app** (skip if it exists): **Bots** → **+** → **New bot** → **Start from scratch**. Name `Alerts EM` exactly; purpose `Hands ready Alerts tickets in Linear to the Developer bot, tracks them to a merged PR. Never writes code or merges.`; **Change** → server `orca-poc-vm`, agent **Claude**; **Create**.
+2. **Settings** (UI only): permission **Ask for approval**; **Who can ask**: only you; no connectors.
+3. **Create the Developer bot too** and install it (`grokbot/orca/developer/README.md`), before the first handoff.
+4. **Run the installer** on your laptop: `git pull && ./grokbot/orca/alerts-em/install.sh`. It copies the files (removing the old `ticket-brief.sh`), writes `bin/next-ticket.sh`'s config on first install (`ALERTS_PROJECTS=Position Alerts,Orca Demo`, `MAX_IN_FLIGHT=3`; override with `ALERTS_PROJECTS=… MAX_IN_FLIGHT=… ./install.sh`), connects Orca's Linear from `/etc/orca/secrets.env` if needed, and updates the automation **Pick up next Alerts ticket** (`*/30 * * * *`, new chat per run, results to the bot's chat), created **disabled**; re-running never changes whether you enabled it, and never touches MEMORY.md, chats or `.state/` (claims).
 
 ## Try it
 
-You need one ticket the bot is allowed to take. Today there is none: no `Position Alerts` project exists in Linear and no ENG ticket says `**Service:** alerts`, so the precheck answers "nothing ready". Create a small one in Linear (team Engineering, state **Todo**, unassigned, label `alerts` or the `**Service:** alerts` line), for example a docs-only change to `services/alerts/README.md`. Then open **Alerts EM** and type:
-
-> Pick up the next Alerts ticket.
-
-Expect a run of approvals under **Needs you** (Ask for approval mode), then one line "Started a worker for ENG-…", a new child workspace under the bot, and later a PR from `alerts-em/eng-…` and a Linear comment with its link. To turn on the schedule: the bot's automations panel → **Pick up next Alerts ticket** → enable.
+Open **Alerts EM** and type: `You lead the Orca Demo project.` (or `Pick up the next Alerts ticket.` for one). Expect "Handed ENG-25: Define Auth to the Developer.", a new chat `ENG-25 Define Auth` on the Developer, and later a Linear comment with the PR link.
 
 ## What changed from the Grok Bot Alerts EM
 
-- **Trigger.** No Linear webhooks (Orca Cloud). Chat, plus an optional 30-minute schedule with a precheck. Moving a ticket to Todo is the "ready" signal it polls for.
-- **Workers.** Orca workers (Claude Code on this server, in git worktrees, on the server's `ANTHROPIC_API_KEY`), not Claude Managed Agents or Cursor cloud agents.
-- **Linear states.** ENG has no `Dispatched` / `In review`. Dispatch = In Progress + marker comment; PR = attachment + comment; merge = Done on the next run.
+- **Trigger.** No Linear webhooks (Orca Cloud). Chat, plus an optional 30-minute schedule with a precheck. Todo is the "ready" signal it polls for.
+- **Coding.** The Developer bot (Claude Code workers in worktrees on this server, on the server's `ANTHROPIC_API_KEY`), not Claude Managed Agents or Cursor cloud agents.
+- **Linear states.** ENG has no `Dispatched` / `In review`. Hand-over = In Progress + marker comment; PR = attachment + comment; merge = Done on the next run.
 - **Slack threads.** Not set up. Updates go to the Linear ticket and one line in the Orca chat.
-- **Identity.** Linear comments and status changes are made as Tristan (the API key's owner); GitHub pushes and PRs as `tristan-secord` (the `GH_TOKEN`). Comments say "Alerts EM (Orca bot)" and the PR body says it was opened by an Orca worker.
-- **Cost caps.** One dispatch per run and one ticket in flight, enforced by the script; schedule off by default. Orca itself has no per-bot spend cap: limit spend on the Anthropic key/workspace.
+- **Identity.** Linear comments and status changes are made as Tristan (the API key's owner); GitHub pushes and PRs as `tristan-secord` (the `GH_TOKEN`). Comments say "Alerts EM (Orca bot)" / "Developer (Orca bot)".
+- **Questions.** The Developer asks you in its own ticket chat (per your request), not the EM. The EM still answers a question sent to it, from the ticket or by asking you, but it is a fallback.
+- **Cost caps.** At most 3 tickets in flight, one handoff per run unless leading a project; schedule off by default. Orca has no per-bot spend cap: limit spend on the Anthropic key.
 
 ## Limits
 
-- "Never push main / never merge" is: the worker brief, the bot's SOUL.md and deny rules, the server checkout's `pre-push` hook, and GitHub branch protection on `main` (PR required). Protection has `enforce_admins` **off**, and the token is the owner's, so the token itself could still push or merge. Turning on "Do not allow bypassing" for `main` is the real guard.
-- The bot's Claude deny rules match literal command prefixes; Orca writes its CLI as `"${ORCA_CLI_COMMAND:-orca}"`, so `orca …` deny entries are best effort.
-- Orca items (`orca bot item …`) are a hidden feature in 1.4.299; the skill falls back to plain `worker-start` if they are refused.
+- "Never merge / never push main" is: the briefs, both bots' SOUL.md and deny rules, the server checkout's `pre-push` hook (installed by the Developer installer), and GitHub branch protection on `main` (PR required). Protection has `enforce_admins` **off**, and the token is the owner's, so the token could still push or merge. Turning on "Do not allow bypassing" for `main` is the real guard.
+- Deny rules match literal command prefixes; Orca writes its CLI as `"${ORCA_CLI_COMMAND:-orca}"`, so `orca …` deny entries are best effort.
+- A claim lives in `.state/` in the bot's home. If it is lost, the marker comment in Linear still stops a re-pick of a ticket handed over before.
+- To redo a ticket already handed over once (the marker blocks it), tell the EM to hand it over anyway; it uses `next-ticket.sh --only <ID>`.
 - `orca linear` cannot create projects or blocker relations; ticket-breakdown asks you to add those in Linear.

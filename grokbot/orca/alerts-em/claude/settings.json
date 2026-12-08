@@ -2,10 +2,10 @@
   "permissions": {
     "allow": [
       "Bash(bash bin/next-ticket.sh:*)",
-      "Bash(bash bin/ticket-brief.sh:*)",
       "Bash(gh pr view:*)",
       "Bash(gh pr list:*)",
-      "Bash(gh pr checks:*)"
+      "Bash(gh pr checks:*)",
+      "Bash(bash bin/handoff-brief.sh:*)"
     ],
     "deny": [
       "Bash(gh pr merge:*)",
@@ -22,7 +22,8 @@
       "Bash(orca linear comment delete:*)",
       "Bash(orca linear comment rm:*)",
       "Bash(orca automations remove:*)",
-      "Bash(orca orchestration reset:*)"
+      "Bash(orca orchestration reset:*)",
+      "Bash(orca orchestration worker-start:*)"
     ]
   }
 }

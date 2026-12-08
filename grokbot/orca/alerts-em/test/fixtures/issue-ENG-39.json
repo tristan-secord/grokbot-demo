@@ -1,0 +1,1 @@
+{"ok": true, "result": {"issue": {"identifier": "ENG-39", "title": "t", "url": "https://linear.app/x/issue/ENG-39", "state": {"name": "Todo", "type": "unstarted"}, "project": {"name": "Orca Demo"}, "labels": [], "description": "x"}, "relations": [{"relationship": "blockedBy", "relatedIssue": {"identifier": "ENG-37"}}], "comments": []}}
