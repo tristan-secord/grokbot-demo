@@ -82,7 +82,7 @@ resource "google_compute_network_firewall_policy_rule" "deny_all_ingress" {
   firewall_policy = google_compute_network_firewall_policy.this.name
   rule_name       = "orca-poc-deny-all-ingress"
   description     = "Deny all other ingress."
-  priority        = 65000
+  priority        = 64000
   direction       = "INGRESS"
   action          = "deny"
   enable_logging  = true
@@ -102,7 +102,7 @@ resource "google_compute_network_firewall_policy_rule" "allow_google_apis_egress
   firewall_policy = google_compute_network_firewall_policy.this.name
   rule_name       = "orca-poc-allow-googleapis-private"
   description     = "Secret Manager, Logging, Monitoring, GCS via private.googleapis.com."
-  priority        = 1000
+  priority        = 1050
   direction       = "EGRESS"
   action          = "allow"
   enable_logging  = true
