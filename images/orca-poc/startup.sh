@@ -51,6 +51,21 @@ fi
 install -d -m 0755 -o root -g root /var/lib/orca /etc/orca
 install -d -m 0700 -o orca -g orca /var/lib/orca/home /var/lib/orca/profile
 install -d -m 0755 -o orca -g orca /var/lib/orca/workspace
+# Root's gcloud state lives here (orca-poc-load-secrets sets CLOUDSDK_CONFIG),
+# never in the orca user's HOME.
+install -d -m 0700 -o root -g root /var/lib/orca-secrets /var/lib/orca-secrets/gcloud
+# Older versions of orca-poc-load-secrets let root's gcloud write
+# /var/lib/orca/home/.config/gcloud, which left root-owned files in orca's
+# HOME and made `gh` fail. Remove that cache and give .config back to orca.
+# Checks for real directories so a symlink planted by orca is never followed.
+ORCA_CFG=/var/lib/orca/home/.config
+if [[ -d "$ORCA_CFG" && ! -L "$ORCA_CFG" ]]; then
+  if [[ -d "$ORCA_CFG/gcloud" && ! -L "$ORCA_CFG/gcloud" && "$(stat -c %U "$ORCA_CFG/gcloud")" == root ]]; then
+    log "removing root-owned gcloud cache from orca's HOME"
+    rm -rf --one-file-system "$ORCA_CFG/gcloud"
+  fi
+  chown orca:orca "$ORCA_CFG"
+fi
 
 # Orca managed policy (read by orcad at startup; root:root 0644, no symlink).
 # disableUpdates: the server reports remoteUpdateSupport.reason

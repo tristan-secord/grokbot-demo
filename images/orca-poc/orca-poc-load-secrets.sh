@@ -11,6 +11,15 @@ umask 077
 
 log() { echo "orca-poc-load-secrets: $*" >&2; }
 
+# orca.service's EnvironmentFile sets HOME=/var/lib/orca/home, and systemd
+# passes it to this "+" (root) ExecStartPre too. Without this, root's gcloud
+# writes its config and token cache to /var/lib/orca/home/.config/gcloud,
+# leaving a root-owned dir in the orca user's HOME (which broke `gh`). Keep
+# gcloud's state in a root-only directory and HOME pointed at root's.
+export HOME=/root
+export CLOUDSDK_CONFIG=/var/lib/orca-secrets/gcloud
+install -d -m 0700 -o root -g root /var/lib/orca-secrets "$CLOUDSDK_CONFIG"
+
 IDS_FILE=/etc/orca/secret-ids
 OUT=/etc/orca/secrets.env
 PROJECT=$(curl -fsS -H "Metadata-Flavor: Google" \
