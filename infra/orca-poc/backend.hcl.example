@@ -1,0 +1,5 @@
+# Copy to backend.hcl (git-ignored) and run:
+#   terraform -chdir=infra/orca-poc init -backend-config=backend.hcl
+# Same bucket as infra/harness, separate prefix, so the two roots never share state.
+bucket = "spaces-poc-513618-harness-tfstate"
+prefix = "infra/orca-poc"

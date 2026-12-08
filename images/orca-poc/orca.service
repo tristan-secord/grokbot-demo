@@ -1,0 +1,27 @@
+# Installed by images/orca-poc/startup.sh as /etc/systemd/system/orca.service.
+# Not --supervise: systemd supervises, and Orca's self-updater only runs under
+# --supervise. --no-pairing keeps pairing links out of the journal; pair with
+# /usr/local/bin/orca-poc-pair instead.
+[Unit]
+Description=Orca headless server (orca-ide serve) for orca-poc
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=orca
+Group=orca
+WorkingDirectory=/var/lib/orca/workspace
+EnvironmentFile=/etc/orca/orca.env
+EnvironmentFile=-/etc/orca/secrets.env
+ExecStartPre=+/usr/local/bin/orca-poc-load-secrets
+ExecStart=/opt/orca/bin/orca-ide serve --port ${ORCA_PORT} --bind ${ORCA_BIND} --no-pairing ${ORCA_PUBLIC_FLAG} --project-root ${ORCA_PROJECT_ROOT}
+Restart=always
+RestartSec=10
+TimeoutStopSec=90
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
