@@ -8,3 +8,4 @@
 # orca_sha256       = "76dd881e536d2d4ea5355f6ed7299538424cd43b6ce6bd13c7386117ea0eb53d"
 # orca_port         = 16768
 # orca_bind_address = "127.0.0.1"
+# orca_cloud_egress = true   # false cuts the server off from Orca Cloud (login.onorca.dev, connector.orca.dev, connector.onorca.dev)

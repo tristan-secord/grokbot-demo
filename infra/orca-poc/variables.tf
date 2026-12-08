@@ -85,6 +85,12 @@ variable "orca_allow_public_clients" {
   default     = false
 }
 
+variable "orca_cloud_egress" {
+  description = "Allow HTTPS egress to Orca Cloud (login.onorca.dev, connector.orca.dev, connector.onorca.dev) so the server can sign in and receive Slack/GitHub/Linear/webhook events. Set false to cut the server off from Orca Cloud again."
+  type        = bool
+  default     = true
+}
+
 variable "node_version" {
   description = "Node.js release installed from nodejs.org for Claude Code (needs Node 22 or newer)."
   type        = string

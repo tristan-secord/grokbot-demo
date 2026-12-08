@@ -229,6 +229,7 @@ Removes everything in "What it creates" except the project APIs. Deleting a secr
 | 65000 | Ingress | deny | Everything else. |
 | 1000 | Egress | allow | To 199.36.153.8/30 (`private.googleapis.com`), tcp:443: Secret Manager, Logging, Monitoring, Cloud Storage and any other `*.googleapis.com` via Private Google Access. |
 | 1100 | Egress | allow | FQDNs, tcp:443: `api.anthropic.com`; `github.com`, `api.github.com`, `codeload.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`; `registry.npmjs.org`; `nodejs.org`; `api.linear.app`; `slack.com`, `api.slack.com`, `wss-primary.slack.com`, `wss-backup.slack.com`. |
+| 1150 | Egress | allow | FQDNs, tcp:443, only while `orca_cloud_egress` is true (default): `login.onorca.dev`, `connector.orca.dev`, `connector.onorca.dev` (Orca Cloud sign-in and connector). See "Orca Cloud egress". |
 | 1200 | Egress | allow | FQDNs, tcp:80 and 443: `deb.debian.org`, `security.debian.org`, `packages.cloud.google.com` (OS security updates, git install). |
 | 65000 | Egress | deny | Everything else (all protocols, 0.0.0.0/0), all logged. |
 
@@ -246,7 +247,7 @@ The metadata server (169.254.169.254: DNS, service account tokens, startup scrip
 - FQDN rules match **IP addresses** that Cloud NGFW resolves for each name (refreshed periodically from Cloud DNS). Any other name served from the same IP is reachable too; this matters for shared CDN front ends (GitHub's `*.githubusercontent.com`, Fastly for `deb.debian.org`, Slack's edge). It is not TLS SNI or HTTP Host filtering, and it is not an L7 proxy.
 - If a name's addresses change faster than Cloud NGFW refreshes them (GitHub and Slack rotate ranges), a connection can be wrongly denied for a while.
 - FQDN objects do not support wildcards, so every Slack websocket host, GitHub asset host or npm tarball host must be listed by name. npm tarballs are on `registry.npmjs.org` today; GitHub raw content (`raw.githubusercontent.com`) and Git LFS hosts are **not** allowed; add them to `firewall.tf` if needed.
-- Orca Cloud hosts are deliberately **not** allowed (see below), nor are any other model providers, telemetry or crash-reporting endpoints of Orca or Claude Code.
+- Only three Orca Cloud hosts are allowed (see "Orca Cloud egress"); other model providers and the telemetry or crash-reporting endpoints of Orca or Claude Code are not.
 - Anything inside the VM with network access can use the allowed hosts for anything (e.g. push to any GitHub repository the token allows). The allowlist limits where traffic goes, not what it carries; token scope is the control there.
 - `*.googleapis.com` is allowed as a whole through the VIP (any Google API the service account can call, including other projects' public GCS buckets). The service account's IAM is the control there.
 
@@ -259,7 +260,7 @@ What we confirmed from the Orca `v1.4.299` source and by running the same tarbal
 - **`disableUpdates` in `/etc/orca/managed-policy.json` is real.** It is parsed in `src/shared/orca-profiles/orca-managed-policy.ts` and enforced for hosts in `src/main/runtime/hosts/management/host-update-policy.ts`. With it, status reports `remoteUpdateSupport.reason: "disabled-by-host-policy"` (without it, `"updater-unavailable"`). It is not listed in the public managed-configuration docs page, which documents the same file for `disableTelemetry`.
 - **Telemetry**: `ORCA_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1` are both read in `src/main/telemetry/consent.ts` and `src/main/observability/index.ts` (they disable uploads; local logs stay), and documented on Orca's telemetry page. `disableTelemetry: true` in the managed policy forces it off as well. The server still writes `[orcad-telemetry]` lines to its own local log/journal.
 - **Claude Code** auto-update and non-essential traffic are off via `DISABLE_AUTOUPDATER=1` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`.
-- **Orca Cloud relay**: nothing signs in; the server logs `relay offline`. Orca Cloud hosts are not on the egress allowlist, so sign-in would fail anyway.
+- **Orca Cloud relay**: until the server is signed in it logs `relay offline`; that line is only the signed-out status of the mobile relay (`src/main/orcad/orcad-relay.ts`), not a failed connection. Sign-in needs `orca_cloud_egress` (default on) and `orca auth login`. `disableTelemetry` and `disableUpdates` do not affect Cloud sign-in or the connector (the policy has `requireSignIn` false, so no sign-in gate applies).
 
 ## Features that need Orca Cloud
 
@@ -275,7 +276,21 @@ From Orca's docs (`docs/site/content/docs/bots/connectors.mdx`, `bots/security.m
 | Desktop app over the SSH tunnel, Orca terminals with Claude Code and gh, local bot chat and schedules | Not expected to (docs describe them as local); not tested | unconfirmed |
 | Anything else (team policies, hosted triggers beyond the above) | unconfirmed | |
 
-So recreating our Slack/Linear/GitHub-triggered bots *as Orca bot connectors* needs an Orca Cloud sign-in on the server and Orca Cloud hosts on the allowlist; that is a decision for Tristan, not part of this module. Agents run inside Orca terminals can still call Slack, Linear and GitHub directly with the tokens in their environment.
+So recreating our Slack/Linear/GitHub-triggered bots *as Orca bot connectors* needs an Orca Cloud sign-in on the server and the Orca Cloud hosts below on the allowlist (on by default via `orca_cloud_egress`; set it false to cut the server off again). Agents run inside Orca terminals can still call Slack, Linear and GitHub directly with the tokens in their environment.
+
+## Orca Cloud egress
+
+Hosts the server itself calls for Orca Cloud (v1.4.299 source; all tcp:443, HTTPS):
+
+| Host | Used for | Source |
+| --- | --- | --- |
+| `login.onorca.dev` | `orca auth login` device-code sign-in, session refresh, capabilities, and minting the connector token | `src/main/orca-profiles/cloud-auth/profile-cloud-auth-config.ts` (`PRODUCTION_API_BASE_URL`) |
+| `connector.orca.dev` | Connector: hello, held long-poll for Slack/GitHub/Linear/webhook requests, acks, events, replies, and the Connect Linear / Connect GitHub / Slack setup calls | `src/main/connector-cloud/connector-origin.ts`, `src/shared/connectors/connector-cloud-paths.ts` |
+| `connector.onorca.dev` | Older name of the same connector | comment in `connector-origin.ts` |
+
+Not allowed, on purpose: `share.onorca.dev` (artifact sharing), `push.onorca.dev` (mobile push), `relay.onorca.dev` and `*.relay.onorca.dev` (mobile relay; used only with `orca pair --mobile --relay`), `orca.dev` (feedback, plugin catalog), `oidc.orca.dev` (cloud projects), PostHog and update hosts. The connector is plain HTTPS long polling (`/v1/connector/poll`); there is no websocket requirement. A hello answer may offer an optional "wake" websocket whose host the cloud picks (`wss` only, `src/main/connector-cloud/connector-wake-channel.ts`); if it is denied the server keeps long-polling, so events still arrive. Sign-in pages (`auth.onorca.dev`) and the connector OAuth pages are opened in Tristan's browser, not by the server.
+
+`login.onorca.dev`, `connector.orca.dev`, `connector.onorca.dev`, `relay.onorca.dev` and `push.onorca.dev` all resolved to one address (35.190.38.250) when checked, so because FQDN rules match addresses, allowing the three also lets the server reach the other onorca.dev names on that address.
 
 ## Unconfirmed
 

@@ -29,6 +29,26 @@ locals {
     "wss-backup.slack.com",
   ]
 
+  # Orca Cloud (stablyai/orca v1.4.299), HTTPS only, for Slack/GitHub/Linear/
+  # webhook events and sign-in. Orca's own hosts; see README "Orca Cloud egress".
+  # Gated by var.orca_cloud_egress. Telemetry (PostHog), updates, share/artifacts
+  # (share.onorca.dev), mobile push (push.onorca.dev) and the mobile relay
+  # (relay.onorca.dev, *.relay.onorca.dev) stay blocked.
+  egress_fqdns_orca_cloud = [
+    # Sign-in (`orca auth login` device code), token refresh, and the
+    # connector-token mint (src/main/orca-profiles/cloud-auth/profile-cloud-auth-config.ts,
+    # PRODUCTION_API_BASE_URL).
+    "login.onorca.dev",
+    # The connector: hello, long-poll for Slack/GitHub/Linear/webhook requests,
+    # acks, events, replies, and the Connect flows
+    # (src/main/connector-cloud/connector-origin.ts, DEFAULT_CONNECTOR_ORIGIN).
+    # Plain HTTPS long-poll; an optional wake websocket falls back to polling.
+    "connector.orca.dev",
+    # Older name of the same connector, still served for hosts that default to it
+    # (comment in connector-origin.ts).
+    "connector.onorca.dev",
+  ]
+
   # Debian and Google package repositories for OS security updates (tcp:80 and 443).
   egress_fqdns_os_packages = [
     "deb.debian.org",
@@ -133,6 +153,33 @@ resource "google_compute_network_firewall_policy_rule" "allow_fqdn_https_egress"
 
   match {
     dest_fqdns = local.egress_fqdns_https
+
+    layer4_configs {
+      ip_protocol = "tcp"
+      ports       = ["443"]
+    }
+  }
+}
+
+# Orca Cloud, kept in its own rule so it can be switched off alone. Priority 1150
+# is unique in the policy (1000 and 1050 are IAP ingress and Private Google
+# Access, 1100 and 1200 the other FQDN rules).
+resource "google_compute_network_firewall_policy_rule" "allow_fqdn_orca_cloud_egress" {
+  count = var.orca_cloud_egress ? 1 : 0
+
+  project         = var.project_id
+  firewall_policy = google_compute_network_firewall_policy.this.name
+  rule_name       = "orca-poc-allow-fqdn-orca-cloud"
+  description     = "HTTPS to Orca Cloud (login.onorca.dev, connector.orca.dev, connector.onorca.dev) for sign-in and connector events."
+  priority        = 1150
+  direction       = "EGRESS"
+  action          = "allow"
+  enable_logging  = true
+
+  target_service_accounts = [google_service_account.vm.email]
+
+  match {
+    dest_fqdns = local.egress_fqdns_orca_cloud
 
     layer4_configs {
       ip_protocol = "tcp"
