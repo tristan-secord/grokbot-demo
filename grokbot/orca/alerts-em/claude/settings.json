@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash bin/next-ticket.sh:*)",
+      "Bash(bash bin/ticket-brief.sh:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr checks:*)"
+    ],
+    "deny": [
+      "Bash(gh pr merge:*)",
+      "Bash(gh pr review:*)",
+      "Bash(gh pr close:*)",
+      "Bash(gh pr ready:*)",
+      "Bash(gh repo:*)",
+      "Bash(gh auth:*)",
+      "Bash(gh secret:*)",
+      "Bash(gh api:*)",
+      "Bash(git push:*)",
+      "Bash(git clone:*)",
+      "Bash(git worktree:*)",
+      "Bash(orca linear comment delete:*)",
+      "Bash(orca linear comment rm:*)",
+      "Bash(orca automations remove:*)",
+      "Bash(orca orchestration reset:*)"
+    ]
+  }
+}

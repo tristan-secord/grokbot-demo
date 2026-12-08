@@ -1,0 +1,1 @@
+{"ok":true,"result":{"issue":{"identifier":"ENG-35","title":"t","url":"https://linear.app/x/issue/ENG-35","state":{"name":"Todo","type":"unstarted"},"project":null,"labels":[],"description":"**Plan id:** T1\n**Service:** alerts\n**Size:** S"},"relations":[{"relationship":"blockedBy","relatedIssue":{"identifier":"ENG-41"}}],"comments":[]}}

@@ -1,0 +1,1 @@
+{"ok":true,"result":{"issue":{"identifier":"ENG-32","title":"t","url":"https://linear.app/x/issue/ENG-32","state":{"name":"Todo","type":"unstarted"},"project":{"name":"Position Alerts"},"labels":[],"description":"x"},"relations":[{"relationship":"blockedBy","relatedIssue":{"identifier":"ENG-40"}}],"comments":[]}}
