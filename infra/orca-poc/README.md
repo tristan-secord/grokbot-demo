@@ -33,7 +33,7 @@ All in `spaces-poc-513618` (`var.project_id`), region `us-central1`, zone `us-ce
 
 | Resource | Name | Notes |
 | --- | --- | --- |
-| Project APIs | Compute, Cloud DNS, IAM, IAP, Logging, Monitoring, Secret Manager | Never disabled on destroy (shared with other modules). |
+| Project APIs | Compute, Cloud DNS, IAM, IAP, Logging, Monitoring, Network Security (Cloud NGFW FQDN rules), Secret Manager | Never disabled on destroy (shared with other modules). |
 | VPC | `orca-poc-vpc` | Custom mode. `network_firewall_policy_enforcement_order = BEFORE_CLASSIC_FIREWALL`, so the policy below is evaluated first. |
 | Subnet | `orca-poc-subnet` (`10.60.0.0/24`) | `private_ip_google_access = true`. |
 | Cloud Router, Cloud NAT | `orca-poc-router`, `orca-poc-nat` | Outbound for the subnet only. NAT logs errors. |
