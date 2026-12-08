@@ -4,7 +4,7 @@ Steps a human does by hand. Infrastructure that Terraform manages is in `README.
 
 ## Hardened image (T3, Linear ENG-4)
 
-Goal: image family `harness-task` holds a Shielded-VM image with Claude Code 2.1.337, Node.js 22, the managed settings and `kill_all` v2, rebuilt by GitHub Actions when its source changes on `main`. What the image contains and how task units work is in `README.md` ("What T3 (hardened image) creates").
+Goal: image family `harness-task` holds a Shielded-VM image with Claude Code 2.1.337, Node.js 22, the managed settings and `kill_all` v2, rebuilt by GitHub Actions when its source changes on `main`. What the image contains and how task units work is in `images/harness-task/README.md`; the Terraform it needs is in `README.md` ("What T3 (hardened image) creates").
 
 Who: Tristan, with `gcloud` logged in as a project Owner (or equivalent), Terraform, `jq`, and `gh` logged in as the repository admin.
 
@@ -54,14 +54,14 @@ gh variable list --repo tristan-secord/grokbot-demo
 As yourself (needs to create VMs and images, and `iam.serviceAccountUser` on `harness-image-builder`; an Owner has both):
 
 ```bash
-infra/harness/scripts/build-image.sh
+images/harness-task/scripts/build-image.sh
 ```
 
 Or exactly as CI does, impersonating the CI service account (needs `roles/iam.serviceAccountTokenCreator` on it):
 
 ```bash
 CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT=harness-image-ci@spaces-poc-513618.iam.gserviceaccount.com \
-  infra/harness/scripts/build-image.sh
+  images/harness-task/scripts/build-image.sh
 ```
 
 It takes the builder's provisioning time plus image creation, prints progress, and ends with `IMAGE=harness-task-<timestamp>-<sha>`. On failure it prints the builder's last serial console lines and deletes the builder. If the script is killed hard, delete a leftover builder by hand:
@@ -76,15 +76,15 @@ gcloud compute instances delete <name> --project spaces-poc-513618 --zone us-cen
 Needs IAP tunnel access (`roles/iap.tunnelResourceAccessor`; Owners have it) and `jq`.
 
 ```bash
-infra/harness/scripts/check-image.sh                       # latest image in family harness-task
-infra/harness/scripts/check-image.sh harness-task-<...>    # a specific image
+images/harness-task/scripts/check-image.sh                       # latest image in family harness-task
+images/harness-task/scripts/check-image.sh harness-task-<...>    # a specific image
 ```
 
 It boots `harness-image-check-<timestamp>` (Shielded VM, no external IP, no service account, build subnet), SSHes in through IAP, prints PASS/FAIL for: Shielded VM config (outside), no external IP, `UEFI_COMPATIBLE` on the image, Secure Boot on in firmware, `claude --version` = 2.1.337, Node major 22, managed settings owner/mode and every key, `/opt/harness/bin` and `kill_all` root-owned, `unattended-upgrades` absent and the apt timers inactive, and the `kill_all` test (a task unit running a background loop as `agent`, one process ignoring SIGTERM; `kill_all` exits 0, the cgroup is empty, no `agent` process remains, under 5 s). It deletes the VM on exit and exits 0 only if everything passed.
 
 ### 5. Trigger the workflow
 
-It runs by itself on a push to `main` that changes `infra/harness/image/**`, `infra/harness/scripts/build-image.sh` or the workflow file. To run it by hand (from `main` only; the CI identity is bound to `refs/heads/main`):
+It runs by itself on a push to `main` that changes the baked image source (`images/harness-task/{provision.sh,startup.sh,versions.env,files/**}`), `images/harness-task/scripts/build-image.sh` or the workflow file. To run it by hand (from `main` only; the CI identity is bound to `refs/heads/main`):
 
 ```bash
 gh workflow run harness-image.yml --repo tristan-secord/grokbot-demo --ref main

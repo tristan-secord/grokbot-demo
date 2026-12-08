@@ -19,13 +19,12 @@ One Terraform root module, split by area. Splitting or moving blocks between the
 | `secrets.tf` | Secret Manager containers and the proxy's per-secret `secretAccessor` bindings. |
 | `iam.tf` | Service accounts (`harness-proxy`, `harness-task-vm`). |
 | `image.tf` | Hardened image (T3): build subnet with its own router and NAT, builder and test-VM firewall rules, `harness-image-builder` and `harness-image-ci` service accounts, the CI custom role, Workload Identity Federation for GitHub Actions. |
-| `image/` | Image source, copied onto the builder VM: `versions.env` (pinned Node.js and Claude Code), `startup.sh` (builder startup script), `provision.sh` (runs once on the builder), `files/` (baked files: `/opt/harness/bin/kill_all`, `/etc/claude-code/managed-settings.json`, an apt config turning off periodic updates). |
 | `backend.hcl.example`, `terraform.tfvars.example` | Templates for the git-ignored `backend.hcl` and `terraform.tfvars`. |
-| `scripts/` | Post-apply checks: `check-state.sh`, `check-iam.sh`, `check-quotas.sh`; GitHub App guardrail check `check-github.sh`; image build and check `build-image.sh`, `check-image.sh` (with `check-image-vm.sh`, the part that runs on the test VM). |
-| `test/` | Offline tests for the scripts (`check-github.test.sh` with its GitHub mock `mock_github.py`; `kill-all.test.sh`). |
+| `scripts/` | Post-apply checks: `check-state.sh`, `check-iam.sh`, `check-quotas.sh`; GitHub App guardrail check `check-github.sh` |
+| `test/` | Offline tests for the scripts (`check-github.test.sh` with its GitHub mock `mock_github.py`). |
 | `RUNBOOK.md` | Steps done by hand (GitHub App and `main` protection; building and checking the image). |
 
-`.github/workflows/harness-image.yml` (repository root) rebuilds the image on main.
+The image itself (source, `build-image.sh`, `check-image.sh`, `kill_all` and its test) is in `images/harness-task/` at the repository root; `.github/workflows/harness-image.yml` rebuilds it on main.
 
 ## What T1 creates
 
@@ -49,7 +48,7 @@ Defined in `image.tf`. The network itself comes from ENG-3 (PR #32, `network.tf`
 
 | Resource | Name | Notes |
 | --- | --- | --- |
-| Project APIs | IAM Service Account Credentials, Security Token Service, IAP | Workload Identity Federation; IAP SSH for `check-image.sh`. (ENG-3 also adds IAP; drop the duplicate when rebasing.) |
+| Project APIs | IAM Service Account Credentials, Security Token Service, IAP | Workload Identity Federation; IAP SSH for `images/harness-task/scripts/check-image.sh`. (ENG-3 also adds IAP; drop the duplicate when rebasing.) |
 | Subnet | `harness-image-build`, `10.20.9.0/28` (`var.image_build_subnet_cidr`) | On the `harness` network, clear of ENG-3's task (`10.20.0.0/22`) and proxy (`10.20.8.0/26`) ranges. Private Google Access on. Holds the builder VM and the test VM only. |
 | Cloud Router + NAT | `harness-image-build-router`, `harness-image-build-nat` | NAT for the build subnet only (automatic IPs), so the builder, which has no external IP, reaches apt, nodejs.org and npm. ENG-3's proxy NAT stays proxy-only. |
 | Firewall | `harness-image-builder-allow-egress` | Egress tcp:80,443 for tag `harness-image-builder`. ENG-3's deny-all-egress targets the `harness-task-vm` service account, which the builder does not use. |
@@ -60,32 +59,7 @@ Defined in `image.tf`. The network itself comes from ENG-3 (PR #32, `network.tf`
 
 ### The image
 
-`scripts/build-image.sh` boots a builder VM (`e2-standard-4`, `us-central1-a`, Debian 13 from `debian-cloud`, Shielded VM, no external IP, build subnet, tag `harness-image-builder`). Its startup script (`image/startup.sh`) unpacks `image/` from instance metadata and runs `image/provision.sh`, then sets guest attribute `harness-build/status` to `done` or `failed`. The script waits for it, stops the VM, creates image `harness-task-<UTC timestamp>-<git sha>` in family `harness-task` from the boot disk with guest OS features `UEFI_COMPATIBLE` (Shielded VM), `VIRTIO_SCSI_MULTIQUEUE` and `GVNIC`, and deletes the VM (also on failure). No SSH.
-
-What `provision.sh` bakes:
-
-- `apt-get update && apt-get upgrade -y`, once, at build time. **No automatic or scheduled patching** (Tristan's decision for ENG-4): `unattended-upgrades` is purged, `apt-daily` and `apt-daily-upgrade` timers are disabled and masked, and `/etc/apt/apt.conf.d/99harness-no-auto-upgrades` sets the APT periodic options to 0. Patches arrive only by rebuilding the image.
-- `git`, `curl`, `ca-certificates`, `xz-utils`.
-- Node.js `22.23.5` from the official tarball, SHA-256 checked (`image/versions.env`), in `/opt/node-v22.23.5`, linked into `/usr/local/bin`.
-- Claude Code `@anthropic-ai/claude-code@2.1.337` (npm global, `/usr/local/bin/claude`); the build fails if `claude --version` reports another version.
-- `/etc/claude-code/managed-settings.json` (root, 0644; directory 0755) with `env`: `CLAUDE_CODE_ENABLE_TELEMETRY=0`, `DISABLE_TELEMETRY=1`, `DISABLE_ERROR_REPORTING=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_AUTOUPDATER=1`, `DISABLE_UPDATES=1`. Managed settings cannot be overridden by user or project settings, so metrics logging and auto-update stay off. `CLAUDE_CODE_ENABLE_TELEMETRY=0` is the default and is set to be explicit.
-- User `agent` (non-root, no sudo).
-- `/opt/harness/bin` (root, 0755) containing only `kill_all` (root, 0755). Later tickets add their harness scripts there.
-- The machine id is cleared so each VM gets its own.
-
-### Task units (contract for later tickets)
-
-Every task runs as `agent` in its own transient systemd service, so the service's cgroup holds every process the task starts, including background and double-forked ones:
-
-```bash
-systemd-run --unit=harness-task-<id> --uid=agent --gid=agent \
-  --property=KillMode=control-group --working-directory=/home/agent \
-  -- <command> [args...]
-```
-
-`<id>` is `[A-Za-z0-9_-]+` (for example the ticket id plus a run counter). The unit is `harness-task-<id>.service`. Do not start agent processes any other way (no `--user` units, no lingering, no SSH sessions as `agent`): `kill_all` only sees task units.
-
-`/opt/harness/bin/kill_all [<id>...]` (root; no arguments means every `harness-task-*` unit): stops each unit and SIGTERMs every process in its cgroup, SIGKILLs whatever is left after 2 s (`cgroup.kill` plus per-process), then verifies the cgroup is empty. It prints per unit how many processes it found, whether they needed SIGKILL, and any survivors by PID, then a summary line. Exit 0 only if nothing remains, 1 if anything survived, 2 on a usage or environment error. There is no sudoers rule: `agent` cannot run it; the harness calls it as root.
+The image source, its build and check scripts, and the task-unit contract live in [`images/harness-task/`](../../images/harness-task/README.md). This folder holds only its Terraform (`image.tf`).
 
 ## Prerequisites
 
@@ -122,11 +96,10 @@ cp backend.hcl.example backend.hcl   # edit bucket if you used another name
 terraform -chdir=infra/harness init -backend=false
 terraform -chdir=infra/harness validate
 terraform -chdir=infra/harness fmt -check -recursive
-shellcheck -x infra/harness/scripts/*.sh infra/harness/image/*.sh infra/harness/image/files/opt/harness/bin/kill_all infra/harness/test/*.sh
-infra/harness/test/kill-all.test.sh
+shellcheck -x infra/harness/scripts/*.sh infra/harness/test/*.sh
 ```
 
-`kill-all.test.sh` uses a stand-in `systemctl` and fake cgroup directories with real background processes (no systemd needed); `check-image.sh` runs `kill_all` for real on a VM.
+The image's own checks (shellcheck, `kill-all.test.sh`) are in `images/harness-task/README.md`.
 
 ## Plan and apply (human, with credentials)
 

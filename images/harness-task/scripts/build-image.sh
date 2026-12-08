@@ -3,7 +3,7 @@
 #
 # Creates a builder VM (Debian 13, Shielded VM, no external IP, build subnet,
 # harness-image-builder service account) whose startup script provisions it from
-# infra/harness/image (passed in metadata as a tar.gz). The script waits for the
+# images/harness-task (passed in metadata as a tar.gz). The script waits for the
 # VM's guest attribute harness-build/status to read "done", stops the VM, creates
 # the image from its boot disk with UEFI (Shielded VM) guest OS features, and
 # deletes the VM. The VM is deleted on any failure too. No SSH is used.
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-image_src="$here/../image"
+image_src="$here/.."
 
 PROJECT_ID="${PROJECT_ID:-spaces-poc-513618}"
 ZONE="${ZONE:-us-central1-a}"
@@ -61,7 +61,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "== packing image source ($image_src)"
-tar -C "$image_src" -czf - . | base64 -w0 >"$tmp/src.b64"
+tar -C "$image_src" -czf - provision.sh startup.sh versions.env files | base64 -w0 >"$tmp/src.b64"
 size="$(wc -c <"$tmp/src.b64")"
 # One metadata value may hold 256 KB.
 if ((size > 250000)); then
@@ -115,7 +115,7 @@ gcloud compute images create "$IMAGE_NAME" \
   --source-disk "$BUILDER" --source-disk-zone "$ZONE" \
   --family "$IMAGE_FAMILY" \
   --guest-os-features UEFI_COMPATIBLE,VIRTIO_SCSI_MULTIQUEUE,GVNIC \
-  --description "Harness task image built from grokbot-demo $sha by infra/harness/scripts/build-image.sh"
+  --description "Harness task image built from grokbot-demo $sha by images/harness-task/scripts/build-image.sh"
 
 gcloud compute images describe "$IMAGE_NAME" --project "$PROJECT_ID" \
   --format 'table(name,family,status,diskSizeGb,guestOsFeatures[].type.list())'

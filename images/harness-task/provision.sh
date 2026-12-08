@@ -2,7 +2,7 @@
 # Provisions the harness task image. Runs once, as root, on the builder VM (from
 # startup.sh); never on a task VM.
 #
-# Usage: provision.sh SRC_DIR   (SRC_DIR = an unpacked copy of infra/harness/image)
+# Usage: provision.sh SRC_DIR   (SRC_DIR = the unpacked image source from images/harness-task)
 
 set -euo pipefail
 

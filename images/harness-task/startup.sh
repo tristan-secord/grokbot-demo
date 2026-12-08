@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Startup script of the image builder VM (set by scripts/build-image.sh).
 # Unpacks the image source from the "harness-image-src" metadata attribute (a
-# base64 tar.gz of infra/harness/image), runs provision.sh, and reports the result
-# in guest attribute harness-build/status: "done" or "failed". build-image.sh polls
+# base64 tar.gz of provision.sh, startup.sh, versions.env and files/ from
+# images/harness-task), runs provision.sh, and reports the result in guest
+# attribute harness-build/status: "done" or "failed". build-image.sh polls
 # that attribute, so no SSH is needed. Output goes to the serial console.
 
 set -euo pipefail

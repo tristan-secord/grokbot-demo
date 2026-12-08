@@ -14,9 +14,9 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-# shellcheck source=SCRIPTDIR/../image/versions.env
-# shellcheck source=../image/versions.env
-source "$here/../image/versions.env"
+# shellcheck source=SCRIPTDIR/../versions.env
+# shellcheck source=../versions.env
+source "$here/../versions.env"
 
 PROJECT_ID="${PROJECT_ID:-spaces-poc-513618}"
 ZONE="${ZONE:-us-central1-a}"

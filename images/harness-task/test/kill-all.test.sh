@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline test for image/files/opt/harness/bin/kill_all.
+# Offline test for files/opt/harness/bin/kill_all.
 #
 # Stub mode: systemctl is a stand-in and each task unit's cgroup is a fake
 # directory whose cgroup.procs lists real background processes started here. This
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-kill_all="$here/../image/files/opt/harness/bin/kill_all"
+kill_all="$here/../files/opt/harness/bin/kill_all"
 tmp="$(mktemp -d)"
 chmod 755 "$tmp"
 pids=()

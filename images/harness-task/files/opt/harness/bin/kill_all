@@ -3,7 +3,7 @@
 #
 # Every task runs as the non-root "agent" user in its own transient systemd
 # service named harness-task-<id>.service, whose cgroup holds every process the
-# task starts (see infra/harness/README.md, "Task units"). For each task unit:
+# task starts (see images/harness-task/README.md, "Task units"). For each task unit:
 #   1. record the processes in the unit's cgroup;
 #   2. stop the unit and send SIGTERM to every process in the cgroup;
 #   3. after a 2 s grace period, SIGKILL whatever is left (cgroup.kill when the

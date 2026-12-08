@@ -1,7 +1,9 @@
 # Hardened task image (T3, Linear ENG-4): the builder VM's subnet and NAT, the
 # firewall rules for the builder and for check-image.sh's test VM, the builder and
 # CI service accounts, and Workload Identity Federation for the GitHub Actions
-# workflow .github/workflows/harness-image.yml. See README.md and RUNBOOK.md.
+# workflow .github/workflows/harness-image.yml. The image source and its build and
+# check scripts are in images/harness-task/ (see its README.md); the commands to
+# run are in RUNBOOK.md.
 
 locals {
   # The ENG-3 network (PR #32, not merged yet). Referenced by its ID instead of
@@ -35,13 +37,14 @@ resource "google_service_account" "image_ci" {
   depends_on = [google_project_service.this]
 }
 
-# Only what scripts/build-image.sh calls: create, poll, stop and delete the builder
-# VM; create an image from its disk. No image delete, no firewall or network admin.
+# Only what images/harness-task/scripts/build-image.sh calls: create, poll, stop
+# and delete the builder VM; create an image from its disk. No image delete, no
+# firewall or network admin.
 resource "google_project_iam_custom_role" "image_ci" {
   project     = var.project_id
   role_id     = "harnessImageCi"
   title       = "Harness image CI"
-  description = "Build the harness-task image with scripts/build-image.sh."
+  description = "Build the harness-task image with images/harness-task/scripts/build-image.sh."
   permissions = [
     "compute.disks.create",
     "compute.disks.delete",
@@ -189,7 +192,7 @@ resource "google_compute_firewall" "image_builder_allow_egress" {
   depends_on = [google_compute_subnetwork.image_build]
 }
 
-# check-image.sh's throwaway test VM: SSH through IAP only.
+# images/harness-task/scripts/check-image.sh's throwaway test VM: SSH through IAP only.
 resource "google_compute_firewall" "image_test_allow_iap_ssh" {
   project     = var.project_id
   name        = "harness-image-test-allow-iap-ssh"
