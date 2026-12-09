@@ -2,3 +2,6 @@
 # Never put a secret value in this file.
 # project_id = "spaces-poc-513618"
 # region     = "us-central1"
+# task_subnet_cidr  = "10.20.0.0/22"
+# proxy_subnet_cidr = "10.20.8.0/26"
+# proxy_ports       = ["3128"]

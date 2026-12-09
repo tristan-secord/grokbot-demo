@@ -6,11 +6,9 @@
 # run are in RUNBOOK.md.
 
 locals {
-  # The ENG-3 network (PR #32, not merged yet). Referenced by its ID instead of
-  # a resource or data source so plan works on main before the network exists.
-  # TODO(ENG-3): once network.tf is on main, use google_compute_network.harness.id
-  # here, so Terraform orders the network before the build subnet.
-  image_build_network_id = "projects/${var.project_id}/global/networks/${var.image_build_network}"
+  # The build subnet lives on the ENG-3 harness network (network.tf). Referencing the
+  # resource makes Terraform create the network before the build subnet.
+  image_build_network_id = google_compute_network.harness.id
 
   image_builder_tag = "harness-image-builder"
   image_test_tag    = "harness-image-test"

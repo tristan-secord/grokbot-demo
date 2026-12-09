@@ -10,7 +10,7 @@ Who: Tristan, with `gcloud` logged in as a project Owner (or equivalent), Terraf
 
 ### 1. Apply (after ENG-3)
 
-The build subnet, its NAT and the firewall rules live on ENG-3's `harness` network. Merge and apply ENG-3 (PR #32) first. In this branch, replace `local.image_build_network_id` in `image.tf` with `google_compute_network.harness.id` once ENG-3 is on `main` (TODO there), then:
+The build subnet, its NAT and the firewall rules live on ENG-3's `harness` network (`network.tf`, same module). Apply the network with the rest of the module, then:
 
 ```bash
 terraform -chdir=infra/harness init -backend-config=backend.hcl
