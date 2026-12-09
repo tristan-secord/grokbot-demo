@@ -1,0 +1,10 @@
+[Unit]
+Description=CMA self-hosted sandbox poller (harness POC)
+After=docker.service network-online.target
+Requires=docker.service
+[Service]
+ExecStart=/opt/cma/poller.sh
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=multi-user.target

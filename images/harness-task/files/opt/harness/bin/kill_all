@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# kill_all v2: stops harness task units and proves nothing is left running.
+#
+# Every task runs as the non-root "agent" user in its own transient systemd
+# service named harness-task-<id>.service, whose cgroup holds every process the
+# task starts (see images/harness-task/README.md, "Task units"). For each task unit:
+#   1. record the processes in the unit's cgroup;
+#   2. stop the unit and send SIGTERM to every process in the cgroup;
+#   3. after a 2 s grace period, SIGKILL whatever is left (cgroup.kill when the
+#      kernel has it, plus kill -KILL per process);
+#   4. verify the cgroup is empty.
+# kill_all v1 reported success while a background process kept running; v2 exits
+# 0 only when every cgroup it handled is verifiably empty.
+#
+# Usage: kill_all [TASK_ID...]    (no TASK_ID: every harness-task-*.service unit)
+# Runs as root. Exit codes: 0 nothing remains, 1 a process survived, 2 usage or
+# environment error.
+#
+# HARNESS_CGROUP_ROOT, HARNESS_SYSTEMCTL and HARNESS_REQUIRE_ROOT exist only so
+# test/kill-all.test.sh can run without systemd (and, for its survivor case, as an
+# unprivileged user); on the image they keep their defaults.
+
+set -euo pipefail
+
+CGROUP_ROOT="${HARNESS_CGROUP_ROOT:-/sys/fs/cgroup}"
+SYSTEMCTL="${HARNESS_SYSTEMCTL:-systemctl}"
+REQUIRE_ROOT="${HARNESS_REQUIRE_ROOT:-1}"
+UNIT_PREFIX="harness-task-"
+TERM_GRACE_TICKS=20 # 2 s in 0.1 s steps
+KILL_WAIT_TICKS=10  # 1 s for the kernel to reap after SIGKILL
+
+log() { echo "kill_all: $*"; }
+die() {
+  echo "kill_all: error: $*" >&2
+  exit 2
+}
+
+[[ "$REQUIRE_ROOT" == 0 || "$(id -u)" -eq 0 ]] || die "must run as root"
+[[ -d "$CGROUP_ROOT" ]] || die "cgroup root $CGROUP_ROOT not found"
+
+units=()
+if [[ $# -gt 0 ]]; then
+  for id in "$@"; do
+    [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]] || die "invalid task id: $id"
+    units+=("${UNIT_PREFIX}${id}.service")
+  done
+else
+  listing="$("$SYSTEMCTL" list-units --all --plain --no-legend --type=service "${UNIT_PREFIX}*.service")" ||
+    die "systemctl list-units failed"
+  while read -r unit _; do
+    [[ -n "$unit" ]] && units+=("$unit")
+  done <<<"$listing"
+fi
+
+if [[ ${#units[@]} -eq 0 ]]; then
+  log "no task units found; stopped 0 processes; 0 survived"
+  exit 0
+fi
+
+# Live, non-zombie PIDs in a cgroup and its descendants. A missing cgroup (systemd
+# removes it once the unit is gone) is empty.
+cgroup_pids() {
+  local dir="$1" file pid state
+  [[ -d "$dir" ]] || return 0
+  while IFS= read -r -d '' file; do
+    while read -r pid; do
+      [[ -n "$pid" ]] || continue
+      state="$(awk '{ print $3 }' "/proc/$pid/stat" 2>/dev/null)" || continue
+      [[ -n "$state" && "$state" != Z && "$state" != X ]] && echo "$pid"
+    done <"$file" 2>/dev/null || true
+  done < <(find "$dir" -name cgroup.procs -print0 2>/dev/null)
+}
+
+signal_all() { # signal dir
+  local pid
+  while read -r pid; do
+    [[ -n "$pid" ]] || continue
+    kill "-$1" "$pid" 2>/dev/null || true
+  done < <(cgroup_pids "$2")
+}
+
+# Waits up to TICKS x 0.1 s for the cgroup to empty. With SIGNAL, re-sends it
+# each tick so a process forked in the meantime is caught too.
+wait_empty() { # dir ticks [signal]
+  local i
+  for ((i = 0; i < $2; i++)); do
+    [[ -z "$(cgroup_pids "$1")" ]] && return 0
+    [[ -n "${3:-}" ]] && signal_all "$3" "$1"
+    sleep 0.1
+  done
+  [[ -z "$(cgroup_pids "$1")" ]]
+}
+
+total_found=0
+total_killed=0
+total_survived=0
+
+for unit in "${units[@]}"; do
+  cg="$("$SYSTEMCTL" show --property=ControlGroup --value "$unit" 2>/dev/null)" || cg=""
+  if [[ -z "$cg" ]]; then
+    log "$unit: no cgroup (unit not running); 0 processes"
+    "$SYSTEMCTL" reset-failed "$unit" >/dev/null 2>&1 || true
+    continue
+  fi
+  dir="${CGROUP_ROOT}${cg}"
+  found="$(cgroup_pids "$dir" | wc -l)"
+  total_found=$((total_found + found))
+
+  # Stop the unit so systemd does not restart it, without waiting on its stop
+  # timeout, and SIGTERM every process ourselves in case the unit's KillMode
+  # would not reach all of them.
+  "$SYSTEMCTL" stop --no-block "$unit" >/dev/null 2>&1 || true
+  signal_all TERM "$dir"
+
+  if wait_empty "$dir" "$TERM_GRACE_TICKS"; then
+    log "$unit: $found process(es) found; all exited after SIGTERM"
+  else
+    left="$(cgroup_pids "$dir" | wc -l)"
+    total_killed=$((total_killed + left))
+    if [[ -w "$dir/cgroup.kill" ]]; then
+      echo 1 >"$dir/cgroup.kill" 2>/dev/null || true
+    fi
+    signal_all KILL "$dir"
+    if wait_empty "$dir" "$KILL_WAIT_TICKS" KILL; then
+      log "$unit: $found process(es) found; $left still running after 2 s, SIGKILLed"
+    else
+      mapfile -t survivors < <(cgroup_pids "$dir")
+      total_survived=$((total_survived + ${#survivors[@]}))
+      log "$unit: $found process(es) found; ${#survivors[@]} SURVIVED SIGKILL: ${survivors[*]}"
+    fi
+  fi
+  "$SYSTEMCTL" reset-failed "$unit" >/dev/null 2>&1 || true
+done
+
+stopped=$((total_found - total_survived))
+log "units: ${#units[@]}; stopped $stopped process(es) ($total_killed needed SIGKILL); $total_survived survived"
+if ((total_survived > 0)); then
+  log "FAILED: processes survived"
+  exit 1
+fi
+exit 0

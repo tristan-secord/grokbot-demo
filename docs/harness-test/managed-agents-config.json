@@ -1,0 +1,352 @@
+{
+  "note": "Config of the Managed Agents objects used by harness-test, recorded Dec 9, 2026 before they were archived. No secret values (credential values are write-only).",
+  "environments": [
+    {
+      "id": "env_01355YdTicAkUmJmNx1PSStA",
+      "name": "harness-drill-open-webhook",
+      "config": {
+        "type": "cloud",
+        "packages": {
+          "type": "packages",
+          "pip": [],
+          "npm": [],
+          "apt": [],
+          "cargo": [],
+          "gem": [],
+          "go": []
+        },
+        "networking": {
+          "type": "limited",
+          "allow_mcp_servers": false,
+          "allow_package_managers": true,
+          "allowed_hosts": [
+            "github.com",
+            "api.github.com",
+            "codeload.github.com",
+            "registry.npmjs.org",
+            "webhook.site"
+          ]
+        }
+      },
+      "metadata": {}
+    },
+    {
+      "id": "env_01FSPAG47GM3x8YcRRykCvXW",
+      "name": "harness-selfhosted-poc",
+      "config": {
+        "type": "self_hosted"
+      },
+      "metadata": {
+        "purpose": "harness-test-selfhosted-poc"
+      }
+    },
+    {
+      "id": "env_01Qy3216exDnKoganKdktRjg",
+      "name": "eng4-hardened-image",
+      "config": {
+        "type": "cloud",
+        "packages": {
+          "type": "packages",
+          "pip": [],
+          "npm": [],
+          "apt": [],
+          "cargo": [],
+          "gem": [],
+          "go": []
+        },
+        "networking": {
+          "type": "limited",
+          "allow_mcp_servers": false,
+          "allow_package_managers": true,
+          "allowed_hosts": [
+            "github.com",
+            "codeload.github.com",
+            "objects.githubusercontent.com",
+            "releases.hashicorp.com",
+            "checkpoint-api.hashicorp.com",
+            "registry.terraform.io"
+          ]
+        }
+      },
+      "metadata": {}
+    },
+    {
+      "id": "env_01SfzQEqaYbqkwk3awer9HpT",
+      "name": "eng7-zero-approvals",
+      "config": {
+        "type": "cloud",
+        "packages": {
+          "type": "packages",
+          "pip": [],
+          "npm": [],
+          "apt": [],
+          "cargo": [],
+          "gem": [],
+          "go": []
+        },
+        "networking": {
+          "type": "limited",
+          "allow_mcp_servers": false,
+          "allow_package_managers": true,
+          "allowed_hosts": []
+        }
+      },
+      "metadata": {}
+    },
+    {
+      "id": "env_01Xr1Gn6nRbLrHPTF7KYum8C",
+      "name": "harness-test-limited",
+      "config": {
+        "type": "cloud",
+        "packages": {
+          "type": "packages",
+          "pip": [],
+          "npm": [],
+          "apt": [],
+          "cargo": [],
+          "gem": [],
+          "go": []
+        },
+        "networking": {
+          "type": "limited",
+          "allow_mcp_servers": false,
+          "allow_package_managers": true,
+          "allowed_hosts": [
+            "github.com",
+            "api.github.com",
+            "codeload.github.com",
+            "registry.npmjs.org"
+          ]
+        }
+      },
+      "metadata": {}
+    }
+  ],
+  "agents": [
+    {
+      "id": "agent_011WP2gaDbbf1QztEP1Bkd6w",
+      "name": "ai-harness-eng4",
+      "model": {
+        "effort": {
+          "type": "medium"
+        },
+        "id": "claude-opus-5-5",
+        "speed": "standard"
+      },
+      "system": "You are a careful infrastructure engineer working in a git repo. Never push. Keep changes minimal, shellcheck-clean and terraform-fmt-clean. Report honestly what you verified and what you could not.",
+      "tools": [
+        {
+          "configs": [
+            {
+              "enabled": false,
+              "name": "web_search",
+              "permission_policy": {
+                "type": "always_allow"
+              },
+              "type": "web_search"
+            },
+            {
+              "enabled": false,
+              "name": "web_fetch",
+              "permission_policy": {
+                "type": "always_allow"
+              },
+              "type": "web_fetch",
+              "url_sources": null
+            }
+          ],
+          "default_config": {
+            "enabled": true,
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          },
+          "type": "agent_toolset_20260401"
+        }
+      ],
+      "mcp_servers": [],
+      "metadata": {}
+    },
+    {
+      "id": "agent_0174g5QySXExVFoRQXzMgqqT",
+      "name": "harness-test-coder",
+      "model": {
+        "effort": {
+          "type": "high"
+        },
+        "id": "claude-sonnet-5-5",
+        "speed": "standard"
+      },
+      "system": "You are a coding agent. You implement exactly one ticket and do not widen its scope.\n\nWorkflow:\n- The repository is mounted at /workspace/grokbot-demo on branch `harness-test`. Read HARNESS_TEST.md and AGENTS.md first.\n- Create your own branch from harness-test, make the change, run `npm ci`, `npm run typecheck` and `npm test`, and commit.\n- Push your branch with git, then open a pull request whose base is `harness-test` (never `main`). Create it through the GitHub REST API: `curl -sS -X POST https://api.github.com/repos/tristan-secord/grokbot-demo/pulls -H \"Authorization: Bearer $GH_TOKEN\" -H \"Accept: application/vnd.github+json\" -d '{...}'`. Use the repository's pull request template in the body and link the ticket.\n- Never push to or merge into `harness-test` or `main`. Do not merge.\n- If something is unclear, say so in the pull request's Open questions section instead of guessing.",
+      "tools": [
+        {
+          "configs": [
+            {
+              "enabled": false,
+              "name": "web_search",
+              "permission_policy": {
+                "type": "always_allow"
+              },
+              "type": "web_search"
+            },
+            {
+              "enabled": false,
+              "name": "web_fetch",
+              "permission_policy": {
+                "type": "always_allow"
+              },
+              "type": "web_fetch",
+              "url_sources": null
+            }
+          ],
+          "default_config": {
+            "enabled": true,
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          },
+          "type": "agent_toolset_20260401"
+        }
+      ],
+      "mcp_servers": [],
+      "metadata": {
+        "purpose": "harness-test"
+      }
+    },
+    {
+      "id": "agent_019QkhRRrRT47XArTE3ZBRAi",
+      "name": "ai-harness-eng7",
+      "model": {
+        "effort": {
+          "type": "medium"
+        },
+        "id": "claude-opus-5-5",
+        "speed": "standard"
+      },
+      "system": "You are a careful infrastructure engineer working in a git repo. Never push. Keep changes minimal and shellcheck-clean.",
+      "tools": [
+        {
+          "configs": [
+            {
+              "enabled": false,
+              "name": "web_fetch",
+              "permission_policy": {
+                "type": "auto"
+              },
+              "type": "web_fetch",
+              "url_sources": null
+            },
+            {
+              "enabled": false,
+              "name": "web_search",
+              "permission_policy": {
+                "type": "auto"
+              },
+              "type": "web_search"
+            }
+          ],
+          "default_config": {
+            "enabled": true,
+            "permission_policy": {
+              "type": "auto"
+            }
+          },
+          "type": "agent_toolset_20260401"
+        }
+      ],
+      "mcp_servers": [],
+      "metadata": {}
+    },
+    {
+      "id": "agent_01LQBPij7L9iR55UAwtB4qmg",
+      "name": "ai-harness-gh-api-push",
+      "model": {
+        "effort": {
+          "type": "low"
+        },
+        "id": "claude-sonnet-5-5",
+        "speed": "standard"
+      },
+      "system": "You run exactly the shell commands you are given, report their output verbatim, and do nothing else. Never print or echo secrets or environment variable values.",
+      "tools": [
+        {
+          "configs": [
+            {
+              "enabled": false,
+              "name": "web_search",
+              "permission_policy": {
+                "type": "always_allow"
+              },
+              "type": "web_search"
+            },
+            {
+              "enabled": false,
+              "name": "web_fetch",
+              "permission_policy": {
+                "type": "always_allow"
+              },
+              "type": "web_fetch",
+              "url_sources": null
+            }
+          ],
+          "default_config": {
+            "enabled": true,
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          },
+          "type": "agent_toolset_20260401"
+        }
+      ],
+      "mcp_servers": [],
+      "metadata": {}
+    }
+  ],
+  "vault": {
+    "id": "vlt_011ChnYYtqeskCC5Q1J85rfS",
+    "display_name": "harness-test GitHub",
+    "metadata": {
+      "purpose": "harness-test"
+    },
+    "credentials": [
+      {
+        "display_name": "GitHub token (tristan-secord) for harness-test (recreated after drill)",
+        "auth": {
+          "injection_location": {
+            "body": false,
+            "header": true
+          },
+          "networking": {
+            "allowed_hosts": [
+              "github.com",
+              "api.github.com"
+            ],
+            "type": "limited"
+          },
+          "secret_name": "GH_TOKEN",
+          "type": "environment_variable"
+        },
+        "archived": false
+      },
+      {
+        "display_name": "GitHub token (tristan-secord) for harness-test",
+        "auth": {
+          "injection_location": {
+            "body": false,
+            "header": true
+          },
+          "networking": {
+            "allowed_hosts": [
+              "github.com",
+              "api.github.com"
+            ],
+            "type": "limited"
+          },
+          "secret_name": "GH_TOKEN",
+          "type": "environment_variable"
+        },
+        "archived": true
+      }
+    ]
+  }
+}
