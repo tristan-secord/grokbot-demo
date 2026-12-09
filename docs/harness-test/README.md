@@ -1,10 +1,24 @@
-# harness-test: teardown and rebuild
+# harness-test: current state, rebuild, and optional full destroy
 
-**Status: retired Dec 9, 2026.** Not deleted yet; this page is the plan for deleting it, and for rebuilding it if we ever need to.
+**Status: retired Dec 9, 2026.** The code and Terraform stay in the repo. Only the billable runtime was deleted.
 
 Why retired: the two options now are **Grok Bot + Claude Managed Agents** (no VM for us to run) and **Orca in our own infrastructure**. A VM harness for Claude Code sessions is neither.
 
-## Hard rules for the cleanup
+## Current state (Dec 9, 2026)
+
+| Item | State | Cost a month |
+| --- | --- | --- |
+| `infra/harness/` Terraform, scripts, runbooks; PR branches ENG-3, ENG-4, ENG-5 | **Kept** in the repo | $0 |
+| VMs `harness-test-vm`, `cma-worker-vm` and their 30 GB boot disks | **Deleted** Dec 9, 2026, 9:56 AM ET | was ~$4.20 (disks; VMs were stopped) |
+| Terraform resources: 2 empty buckets, Firestore `harness`, 5 harness secrets, 3 service accounts, APIs | **Kept**, applied | ~$0.12 (2 active secret versions at $0.06; empty buckets and Firestore ~$0) |
+| `cma-*` firewall rules | Kept | $0 |
+| Anthropic Managed Agents test objects | Kept, idle | $0 while idle |
+
+No harness snapshots, reserved IPs, load balancers, NAT or images exist. The VMs only had ephemeral IPs.
+
+To stop all billing for good, use the appendix "Full destroy". It is optional.
+
+## Hard rules for any cleanup
 
 - GCP project `spaces-poc-513618` is **shared** with devspaces and Orca. Delete by exact name only, never by project, network or label.
 - The state bucket `spaces-poc-513618-harness-tfstate` is **shared with Orca** (`infra/orca-poc/default.tfstate`). **Never delete the bucket.** Delete only the `infra/harness/` objects in it.
@@ -21,7 +35,7 @@ Why retired: the two options now are **Grok Bot + Claude Managed Agents** (no VM
 | Early POC VMs | `harness-test-vm` and `cma-worker-vm`, made by hand with gcloud, not Terraform | Dec 7 tests |
 | Managed Agents tests | Environments, agents, vault, sessions in Anthropic | Dec 7 tests |
 
-Rebuild source: `main` at `f759fff` (ENG-2, 22, 7) plus the three unmerged PR branches. **Keep those branches until the rebuild question is closed.**
+Rebuild source: `infra/harness/` on `main` (ENG-2, 22, 7) plus the three unmerged PR branches. **Keep those branches.**
 
 ## Inventory
 
@@ -44,8 +58,8 @@ Plan result: `0 to add, 0 to change, 17 to destroy` once `prevent_destroy` is of
 
 | Item | Name | Owner | In destroy? |
 | --- | --- | --- | --- |
-| VM + boot disk | `harness-test-vm` (us-central1-a, TERMINATED) | harness | Yes. Holds `anthropic-api-key`, `claude-oauth-token`, `gh-token` in VM metadata. |
-| VM + boot disk | `cma-worker-vm` (TERMINATED) | harness (self-hosted worker POC) | Yes |
+| VM + boot disk | `harness-test-vm` | harness | **Deleted Dec 9, 2026.** Its metadata held an Anthropic key, a Claude OAuth token and a GitHub token: revoke them. |
+| VM + boot disk | `cma-worker-vm` | harness (self-hosted worker POC) | **Deleted Dec 9, 2026** |
 | Service account | `cma-worker@` | harness | Yes |
 | Firewall rules | `cma-allow-anthropic`, `cma-allow-github`, `cma-allow-googleapis-private`, `cma-allow-npm`, `cma-deny-all-egress` (network `default`, tag `cma-worker`) | harness | Yes |
 | Secrets | `cma-harness-env-key`, `harness-gh-token` (label `purpose=harness-test`) | harness | Yes |
@@ -71,14 +85,14 @@ Not in GCP, confirmed empty: custom images, image families, Artifact Registry re
 | Protection on `main`, `ci.yml`, `CODEOWNERS` | The repo still uses them. |
 | ENG-7 GitHub App | **Unclear.** The Managed Agents path may reuse it. Keep until that is decided. |
 
-## Destroy: ordered steps
+## Appendix: full destroy (optional)
 
-Run as Tristan. Each step has a check. Stop on any surprise.
+Only if we want every harness resource gone. Not needed to stop billing. Run as Tristan. Stop on any surprise.
 
 **Before you start**
 
 1. `gcloud config list` shows project `spaces-poc-513618` and your account.
-2. `git tag harness-test-final f759fff` and push the tag, so a rebuild can find this commit.
+2. Make sure nobody needs the harness data (buckets are empty today).
 
 **Part 1: Terraform (the 17 resources)**
 
@@ -121,11 +135,7 @@ Run as Tristan. Each step has a check. Stop on any surprise.
 
 **Part 3: out-of-band GCP**
 
-9. VMs (boot disks go with them):
-
-   ```bash
-   gcloud compute instances delete harness-test-vm cma-worker-vm --zone us-central1-a --project spaces-poc-513618
-   ```
+9. VMs: already deleted Dec 9, 2026. Nothing to do.
 
 10. Firewall rules, then the service account, then the two secrets:
 
@@ -150,11 +160,11 @@ Run as Tristan. Each step has a check. Stop on any surprise.
 13. Anthropic POC objects (optional). Archive is permanent for agents; sessions, environments and vaults also have delete. Use `POST /v1/{agents,environments,sessions,vaults}/{id}/archive` for the IDs in table B only.
 14. GitHub (optional): close PRs #7 to #22, delete their branches and `harness-test`. Keep the `ENG-3/4/5` branches.
 15. Box folders: delete the folders in table B once this PR is merged. Keep `orca-poc`, `zdr-options-research`, `folio-*`.
-16. Follow-up PR (optional): remove `infra/harness/` from `main`. The rebuild uses the `harness-test-final` tag.
+16. Keep `infra/harness/` in the repo (decision Dec 9, 2026).
 
 ## Recreate: ordered steps
 
-Only if we revive it. Use the `harness-test-final` tag (`f759fff`).
+Only if we revive it. The code is on `main` (`infra/harness/`) and on the ENG-3, ENG-4, ENG-5 branches.
 
 **Prerequisites**
 
@@ -182,9 +192,9 @@ Only if we revive it. Use the `harness-test-final` tag (`f759fff`).
 
 **Early POC VMs (optional)**
 
-13. Scripts are in `archive/`. `vm-poc/startup.sh` is the boot script (reads tokens from VM metadata). `cma-worker-poc/install.sh` sets up the worker. Firewall rules for `cma-worker-vm` were `cma-allow-*` and `cma-deny-all-egress`; `vm-poc/firewall-kill.sh` is the kill-switch rule.
+13. Recreate the VMs with gcloud by hand (they were never in Terraform). Copies of their scripts are in `archive/`. `vm-poc/startup.sh` is the boot script (reads tokens from VM metadata). `cma-worker-poc/install.sh` sets up the worker. Firewall rules for `cma-worker-vm` were `cma-allow-*` and `cma-deny-all-egress`; `vm-poc/firewall-kill.sh` is the kill-switch rule.
 
-## Verify clean
+## Verify clean (after a full destroy)
 
 Run after the destroy. Each should print nothing for harness items.
 
@@ -202,4 +212,4 @@ Run after the destroy. Each should print nothing for harness items.
 
 ## Recommendation
 
-Do Part 1 and Part 2 first: they are the 17 Terraform resources, and the plan shows nothing outside `harness-*`. Then step 9 and 10 for the early POC leftovers. Leave the state bucket, the Managed Agents `ai-harness-*` objects and the GitHub App alone until the Grok Bot path is settled.
+Nothing more is needed: billing for the harness is now about $0.12 a month. Revoke the three tokens that were in `harness-test-vm`'s metadata. Leave the Terraform, the state bucket (shared with Orca) and the Managed Agents objects as they are. Use the full-destroy appendix only if we decide the harness will never come back.
