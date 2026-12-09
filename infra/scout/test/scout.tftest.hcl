@@ -1,0 +1,149 @@
+# Offline, with a mocked provider (Terraform 1.11+ for override_during):
+#   terraform -chdir=infra/scout init -backend=false
+#   terraform -chdir=infra/scout test -test-directory=test
+# Checks the plan's shape only: nothing here proves GCP enforces it. The live
+# checks (curl to api.anthropic.com and example.com, metadata from the orca
+# user) are in README.md "Verify".
+mock_provider "google" {}
+
+override_resource {
+  target          = google_service_account.vm
+  override_during = plan
+  values = {
+    email  = "scout-vm@spaces-poc-513618.iam.gserviceaccount.com"
+    member = "serviceAccount:scout-vm@spaces-poc-513618.iam.gserviceaccount.com"
+  }
+}
+
+override_resource {
+  target          = google_compute_address.ilb
+  override_during = plan
+  values = {
+    address = "10.61.0.10"
+  }
+}
+
+override_resource {
+  target          = google_compute_network.this
+  override_during = plan
+  values = {
+    id        = "projects/spaces-poc-513618/global/networks/scout-vpc"
+    self_link = "https://www.googleapis.com/compute/v1/projects/spaces-poc-513618/global/networks/scout-vpc"
+  }
+}
+
+override_data {
+  target = data.google_compute_network.client
+  values = {
+    self_link = "https://www.googleapis.com/compute/v1/projects/spaces-poc-513618/global/networks/orca-poc-vpc"
+  }
+}
+
+run "spot_mig_behind_internal_lb" {
+  command = plan
+
+  assert {
+    condition     = google_compute_instance_template.this.scheduling[0].provisioning_model == "SPOT" && google_compute_instance_template.this.scheduling[0].instance_termination_action == "DELETE"
+    error_message = "The Scout VM must be Spot and deleted on preemption so the group recreates it."
+  }
+
+  assert {
+    condition     = google_compute_region_instance_group_manager.this.target_size == 1
+    error_message = "The managed instance group runs one VM by default."
+  }
+
+  assert {
+    condition     = length(google_compute_instance_template.this.network_interface[0].access_config) == 0
+    error_message = "The Scout VM must have no external IP."
+  }
+
+  assert {
+    condition     = google_compute_forwarding_rule.orca.load_balancing_scheme == "INTERNAL" && google_compute_forwarding_rule.orca.ip_address == "10.61.0.10" && google_compute_address.ilb.address_type == "INTERNAL"
+    error_message = "Clients reach Scout through an internal load balancer on a reserved internal address."
+  }
+}
+
+run "egress_allowlist_and_default_deny" {
+  command = plan
+
+  assert {
+    condition     = contains(google_compute_network_firewall_policy_rule.allow_fqdn_https_egress.match[0].dest_fqdns, "api.anthropic.com")
+    error_message = "api.anthropic.com must be allowed."
+  }
+
+  assert {
+    condition = alltrue([
+      for f in concat(
+        google_compute_network_firewall_policy_rule.allow_fqdn_https_egress.match[0].dest_fqdns,
+        google_compute_network_firewall_policy_rule.allow_fqdn_os_packages_egress.match[0].dest_fqdns,
+      ) : !contains(["example.com", "api.github.com", "api.linear.app", "slack.com", "api.slack.com", "www.googleapis.com", "login.onorca.dev", "connector.orca.dev"], f)
+    ])
+    error_message = "Scout must not allow GitHub API, Linear, Slack, Orca Cloud or example.com."
+  }
+
+  assert {
+    condition = (
+      google_compute_network_firewall_policy_rule.deny_all_egress.action == "deny" &&
+      google_compute_network_firewall_policy_rule.deny_all_egress.priority == 65000 &&
+      toset(google_compute_network_firewall_policy_rule.deny_all_egress.match[0].dest_ip_ranges) == toset(["0.0.0.0/0"])
+    )
+    error_message = "Everything else must be denied."
+  }
+
+  assert {
+    condition     = google_compute_network.this.network_firewall_policy_enforcement_order == "BEFORE_CLASSIC_FIREWALL"
+    error_message = "The policy must be evaluated before VPC firewall rules."
+  }
+}
+
+run "ingress_only_from_client_ranges" {
+  command = plan
+
+  variables {
+    client_source_ranges = ["10.60.0.0/24", "10.70.0.0/24"]
+  }
+
+  assert {
+    condition     = toset(google_compute_network_firewall_policy_rule.allow_clients_ingress.match[0].src_ip_ranges) == toset(["10.60.0.0/24", "10.70.0.0/24"])
+    error_message = "The Orca port is open only to client_source_ranges."
+  }
+
+  assert {
+    condition     = google_compute_network_firewall_policy_rule.deny_all_ingress.action == "deny"
+    error_message = "All other ingress is denied."
+  }
+
+  assert {
+    condition     = toset(google_compute_network_firewall_policy_rule.client_allow_scout_egress["orca-poc-vpc"].match[0].dest_ip_ranges) == toset(["10.61.0.10/32"])
+    error_message = "The client VPC's egress rule allows only the Scout load-balancer address."
+  }
+
+  assert {
+    condition     = length(google_compute_network_peering.scout_to_client) == 1 && length(google_compute_network_peering.client_to_scout) == 1
+    error_message = "scout-vpc is peered with orca-poc-vpc in both directions."
+  }
+}
+
+run "rejects_open_ingress" {
+  command = plan
+
+  variables {
+    client_source_ranges = ["0.0.0.0/0"]
+  }
+
+  expect_failures = [var.client_source_ranges]
+}
+
+run "only_the_anthropic_secret" {
+  command = plan
+
+  assert {
+    condition     = [for s in google_secret_manager_secret.this : s.secret_id] == ["scout-anthropic-api-key"]
+    error_message = "Scout holds only scout-anthropic-api-key."
+  }
+
+  assert {
+    condition     = toset([for b in google_project_iam_member.vm : b.role]) == toset(["roles/logging.logWriter", "roles/monitoring.metricWriter"])
+    error_message = "The VM service account gets the same project roles as orca-poc-vm and nothing else."
+  }
+}
