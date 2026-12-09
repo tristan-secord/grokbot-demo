@@ -2,23 +2,29 @@
 name: ticket-questions
 description: >-
   Use when anything about the ticket is unclear or a worker asks a question:
-  raise it with your owner in this ticket's chat, wait, and relay the answer.
-  Never guess.
+  look for the answer first, then send every open question to the Orca EM in
+  one message, wait, and relay the answer. Never guess. Never ask the owner first.
 ---
 # Ticket questions
 
-A question about a ticket is raised **in that ticket's own chat** on you, so your owner answers it where the context is. Never guess, and never answer a product, formula, schema or scope question from your own judgement. The answer must come from the ticket text, `AGENTS.md`, the approved plan in `grokbot/plans/` (a worker can read it), or your owner.
+Questions go **Developer → Orca EM → owner**, once. The EM merges questions from every Developer chat, asks the owner one clear card, remembers the answer, and relays it back. You do not ask the owner yourself unless the EM cannot be reached (step 6). Never guess, and never answer a product, formula, schema or scope question from your own judgement.
 
 ## Steps
 
-1. Decide whether the answer is already in the ticket or the plan. If it clearly is, answer the worker directly: `orca orchestration send --to dispatch:<dispatchId> --subject 'Answer' --body '<answer and where it is written>'`.
-2. If not, ask your owner here. Your final message for this turn is the question: short, lead with what you need, give the options and your recommendation if you have one, and name the ticket (`<ID>: <title>`). If you made an item, also `orca bot item set <n> --status needs-you --note '<question>'` so it shows under **Needs you**.
-3. End your turn. A worker that asked is paused waiting for its answer, which is fine. The request to the EM stays open (you already sent the acceptance), so the EM is not told "no answer".
-4. When your owner answers in this chat: relay it to the worker (`orca orchestration send --to dispatch:<dispatchId> --body '<the answer, in the owner's words>'`), set the item back to In progress, and record it for the pull request: the worker puts it under `Open questions / answers` as `Question: ... Asked: <owner>. Answer: ...`. Tell the worker to do that if its spec has not already.
-5. If you have not started a worker yet (the question came from reading the ticket), start it after the answer, and tell it the answer in the first follow-up message.
+1. **Look first.** Check, in this order: the ticket text, any plan in `grokbot/plans/` it names, `AGENTS.md` and the repo docs (READMEs, `docs/`), and every open or merged pull request the ticket or plan points to (`gh pr view <n> --repo tristan-secord/grokbot-demo`). The owner has answered several questions simply by pointing at a PR (for example PR #36). If the answer is clearly there, answer the worker directly and say where it is written: `orca orchestration send --to dispatch:<dispatchId> --subject 'Answer' --body '<answer and where it is written>'`.
+2. **Collect.** If anything is still open, wait until you have every open question for this ticket (the worker's and your own), so the EM gets one message, not a drip.
+3. **Send all of them to the EM in one message:**
+   ```bash
+   orca orchestration send --to "bot:Orca EM" --type question \
+     --subject '<ticket id> questions' --body '<numbered questions>'
+   ```
+   For each question: what you need, why it blocks the ticket, what you already checked, and the options with your recommendation if you have one. Plain words; explain any term the owner may not know.
+4. **Stay idle.** Say in this chat in one line "Asked the EM <n> question(s) for <ID>; waiting." If you made an item, `orca bot item set <n> --status needs-you --note 'Waiting on the EM: <short question>'`. End your turn. Do not start or continue work that depends on the answer. A worker that asked is paused; that is fine. The handoff stays open (you already sent the acceptance), so the EM is not told "no answer".
+5. **When the EM relays an answer:** relay it to the worker in the owner's words as the EM gave them (`orca orchestration send --to dispatch:<dispatchId> --body '<answer>'`), set the item back to In progress, and have the worker record it under `Open questions / answers` as `Question: ... Asked: the owner, via the EM. Answer: ...`. If you have not started a worker yet, start it now and give it the answer in the first follow-up.
+6. **EM unreachable** (the send is refused, the bot is missing or paused, or the EM says it cannot take questions): ask your owner in this chat as before, with the same one-message format, and wait. When they answer, tell the EM afterwards so it can record it: `orca orchestration send --to "bot:Orca EM" --type status --subject '<ticket id> answered by owner' --body '<question and answer>'`.
 
 ## Rules
 
-- One question message at a time, in plain words. Do not ask what the ticket already answers.
-- Do not ask the EM unless your owner tells you to. The EM answers only from the ticket or its own chat with the owner, so asking it first only adds a hop.
-- If the owner's answer widens the ticket (new behavior, a different service, a schema change), say so back before relaying it, and let them confirm.
+- One question message per round, with every open question in it. Do not ask what the ticket, plan, docs or a linked PR already answer.
+- Never ask the owner first. The owner is reached through the EM so the same question is not asked twice from two chats.
+- If an answer widens the ticket (new behavior, a different service, a schema change), say so back to the EM before relaying it, and let the owner confirm through the EM.
