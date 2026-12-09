@@ -12,5 +12,5 @@
   "resultsTo": "chat",
   "timezone": "UTC",
   "missedRunGraceMinutes": 720,
-  "prompt": "Pick up the next Alerts ticket. Follow your ticket-dispatch skill: tidy up merged work first (`bash bin/next-ticket.sh --tidy`), then run `bash bin/next-ticket.sh --claim` from your home folder and hand the one ticket it prints to the Developer bot. If there is nothing to hand over, reply \"No Alerts ticket is ready.\" (or just report what you tidied). One ticket per run. Never merge, approve or push."
+  "prompt": "Pick up the next Alerts ticket. Follow your ticket-dispatch skill: tidy up merged work first (`bash bin/next-ticket.sh --tidy`, closing each merged ticket's item with `orca bot item done`), then run `bash bin/next-ticket.sh --claim` from your home folder and hand the one ticket it prints to the Developer bot, and always add its sidebar item as ticket-dispatch step 3 says (`orca bot item add --title '<ID>: <title>' --status in-progress --done-means 'Its PR is merged and the ticket is Done.' --link '<Linear URL>'`). If there is nothing to hand over, reply \"No Alerts ticket is ready.\" (or just report what you tidied). One ticket per run. Never merge, approve or push."
 }
