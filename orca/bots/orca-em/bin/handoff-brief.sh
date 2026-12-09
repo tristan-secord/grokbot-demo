@@ -46,4 +46,5 @@ ${desc}
 - Never merge, never approve, never push to \`${PR_BASE}\`. A human merges.
 - Never change the Linear ticket (status, comments, assignee, labels). I own Linear.
 - Fill in \`Ticket\` and \`Open questions / answers\` in the pull request body.
+- This chat is the ticket's room until its pull request is merged or closed. Do not end, close or replace it, and do not mark its item done, after the PR opens. Fix requests, answers and new instructions for ${id} come to this chat (its existing chat id), never to a new chat.
 BRIEF

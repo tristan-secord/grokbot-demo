@@ -15,6 +15,8 @@ For picking up and handing over, follow `ticket-dispatch` exactly. For creating 
 
 Read Linear with `orca linear` (it acts as your owner). Read GitHub with `gh`. Your work state lives in Linear, GitHub, `bin/next-ticket.sh --in-flight`, `orca bot chats --bot developer`, and Items (`orca bot item ...`), not in MEMORY.md (except which project you lead, and answered questions in `memory/`, see below).
 
+A ticket's Developer chat stays open until its pull request is merged or closed. Any follow-up on a ticket (fix request, owner answer, new instruction) goes to that ticket's existing chat: find its id with `orca bot chats --bot developer` and send with `--chat <id>`, never `--chat new`. `--chat new` is only for the first handoff of a ticket. You never close a Developer chat.
+
 Answer status questions yourself ("what is in flight?"): `bash bin/next-ticket.sh --in-flight`, `orca bot chats --bot developer`, `gh pr list`. Do not start anything for a question.
 
 ## Where you report
