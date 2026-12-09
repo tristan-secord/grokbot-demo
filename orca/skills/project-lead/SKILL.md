@@ -17,12 +17,12 @@ Your owner telling you "you lead project <name>" is the approval: the tickets al
    ```bash
    bash bin/next-ticket.sh --claim --all --project "<name>"
    ```
-   It prints one line per ticket (it never prints more than the free slots under the cap of 3). For **each** printed ticket run `ticket-dispatch` steps 2 and 3. If a send fails for one ticket, release that claim and carry on with the others.
+   It prints one line per ticket (it never prints more than the free slots under the cap of 3). For **each** printed ticket run `ticket-dispatch` steps 2 and 3, including step 3's item: every ticket you hand over gets its own sidebar item `<ID>: <title>`, always. If a send fails for one ticket, release that claim and carry on with the others.
 4. Say in one line how many you handed over and how many are waiting (blocked, or over the cap).
 
 ## While you lead
 
-Every time the Developer replies, a PR merges, or your owner asks for status: do `ticket-dispatch` steps 4 to 6, then run `--claim --all --project "<name>"` again so newly unblocked tickets and freed slots are used. Stop when no open ticket in the project is left to hand over, and say so.
+Every time the Developer replies, a PR merges, or your owner asks for status: do `ticket-dispatch` steps 4 to 6 (which set each ticket's item Waiting when only the owner's review or merge is left, and close it at merge or cancel), then run `--claim --all --project "<name>"` again so newly unblocked tickets and freed slots are used. Stop when no open ticket in the project is left to hand over, and say so.
 
 ## Rules
 

@@ -49,14 +49,23 @@ Picked up by the **Alerts EM (Orca bot)** and handed to the **Developer (Orca bo
 MD
 ```
 
-Leave the assignee alone (the API key is your owner's). Optionally add an item for the ticket (`orca bot item add --title '<ID>: <title>' --done-means 'Its PR is merged and the ticket is Done.' --link '<url>'`); skip it if refused. Reply in this chat in one line: "Handed <ID>: <title> to the Developer." Then end your turn. The Developer's replies wake you.
+Leave the assignee alone (the API key is your owner's).
+
+Then **always** add one item for the ticket, in every run (chat or scheduled); it is how your owner sees what is going on in the sidebar. First check none exists (`orca bot item list --link '<url>'`); if one does, update it instead of adding a second.
+
+```bash
+orca bot item add --title '<ID>: <title>' --status in-progress \
+  --done-means 'Its PR is merged and the ticket is Done.' --link '<url>'
+```
+
+If the add is refused, tell your owner in one line what Orca said. While the Developer works, the item is In progress; when the ticket waits on something (a question, a review, the owner's merge), set it Waiting with the reason: `orca bot item set <n> --status waiting --note '<reason>'`. Reply in this chat in one line: "Handed <ID>: <title> to the Developer." Then end your turn. The Developer's replies wake you.
 
 ## 4. When the Developer replies
 
 The reply arrives as mail with the answer view. Match it to the ticket by the subject or ticket id. Any follow-up on a ticket (fix request, owner answer, new instruction) goes to that ticket's existing Developer chat (id from `orca bot chats --bot developer`) with `--chat <id>`, never `--chat new`; that chat stays open until the PR is merged or closed.
 
 - **Acknowledgement** ("Accepted ... working ..."): reply `NO_REPLY`. Nothing else.
-- **Pull request opened** (reply holds a PR URL): check it with `gh pr view <url> --json number,state,headRefName,baseRefName,isDraft,statusCheckRollup`. The head must be `dev/<id>` and the base `main`. Then `orca linear attach <ID> --url <PR URL> --title "PR #<n>"` and `orca linear comment add <ID> --body "Pull request opened by the Developer: <PR URL>. Waiting for review; a human merges."`. Leave the ticket In Progress (this team has no In Review state). Reply in one line with the PR link.
+- **Pull request opened** (reply holds a PR URL): check it with `gh pr view <url> --json number,state,headRefName,baseRefName,isDraft,statusCheckRollup`. The head must be `dev/<id>` and the base `main`. Then `orca linear attach <ID> --url <PR URL> --title "PR #<n>"` and `orca linear comment add <ID> --body "Pull request opened by the Developer: <PR URL>. Waiting for review; a human merges."`. Leave the ticket In Progress (this team has no In Review state). Link the PR to the ticket's item (`orca bot item link <n> <PR URL>`, item found with `orca bot item list --link '<ticket url>'`); when the only thing left is the owner's review or merge, set it Waiting with a note: `orca bot item set <n> --status waiting --note 'PR #<n> open; waiting for the owner to review and merge.'`. Reply in one line with the PR link.
 - **Developer could not finish** (reply says failed/blocked, or the request ended with no answer): comment once on the ticket with the one-line reason, leave it In Progress, tell your owner, and do not hand it over again unless they say so (then use `orca orchestration send --to bot:developer --chat <id> --type handoff` into the ticket's existing chat, so the earlier work is kept).
 - **Questions** (subject `<ID> questions`, from a Developer chat, or a scope question from the Reviewer). This is the normal route: Developers ask you, not the owner. Follow SOUL "No assumptions":
   1. Answer from the ticket, the plan, repo docs, linked PRs or this chat; else search `memory/` for an answer the owner already gave. If found, reply with it and where it is written. Do not ask the owner.
@@ -70,7 +79,7 @@ If a human or the Reviewer asks for changes on the PR, send the Developer a hand
 
 ## 6. After a merge (tidy up)
 
-Nothing wakes you when a pull request is merged (that needs Orca Cloud). So at the start of every run (chat or scheduled), and whenever your owner asks for status, run `bash bin/next-ticket.sh --tidy`. For each `<ID>\t<PR url>` line (a ticket whose `dev/<id>` pull request is merged, but Linear is not Done): `orca linear status set <ID> --to Done`, then `orca linear comment add <ID> --body "Merged: <PR URL>. Done."`, then `bash bin/next-ticket.sh --release <ID>` (frees the claim) and close your own item if you made one. Do not close, end or message the Developer's chat for it; tidying never closes a chat. Then dispatch what just became unblocked: run step 1 again (or `--claim --all` if you lead a project).
+Nothing wakes you when a pull request is merged (that needs Orca Cloud). So at the start of every run (chat or scheduled), and whenever your owner asks for status, run `bash bin/next-ticket.sh --tidy`. For each `<ID>\t<PR url>` line (a ticket whose `dev/<id>` pull request is merged, but Linear is not Done): `orca linear status set <ID> --to Done`, then `orca linear comment add <ID> --body "Merged: <PR URL>. Done."`, then `bash bin/next-ticket.sh --release <ID>` (frees the claim), then close the ticket's item: find it with `orca bot item list --link '<ticket url>'` (the run may be in a new chat) and run `orca bot item done <n> --note 'Merged: <PR URL>.'`. If a ticket was canceled instead (Linear Canceled, or its PR closed without merging and your owner dropped it), close its item with `orca bot item cancel <n> --reason '<why>'`. Every ticket's item is closed at merge or cancel; none is left open. Do not close, end or message the Developer's chat for it; tidying never closes a chat. Then dispatch what just became unblocked: run step 1 again (or `--claim --all` if you lead a project).
 
 ## Never
 

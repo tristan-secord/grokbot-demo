@@ -134,6 +134,23 @@ describe("question routing (ENG-44)", () => {
     expect(read("skills/ticket-dispatch/SKILL.md")).toContain("This is the normal route: Developers ask you, not the owner.");
   });
 
+  it("has the EM always add a sidebar item per ticket and close it at merge or cancel (ENG-49)", () => {
+    const dispatch = read("skills/ticket-dispatch/SKILL.md");
+    expect(dispatch).toContain("**always** add one item for the ticket");
+    expect(dispatch).toContain("orca bot item add --title '<ID>: <title>' --status in-progress");
+    expect(dispatch).toContain("--status waiting --note");
+    expect(dispatch).toContain("orca bot item done <n>");
+    expect(dispatch).toContain("orca bot item cancel <n>");
+    expect(dispatch).not.toMatch(/optionally add an item|skip it if refused|item if you made one/i);
+    expect(read("skills/project-lead/SKILL.md")).toContain("including step 3's item");
+    const em = automations.filter((a) => a.bot === "orca-em");
+    expect(em.length).toBeGreaterThan(0);
+    for (const auto of em) {
+      expect(auto.prompt, auto.name).toContain("orca bot item add");
+      expect(auto.prompt, auto.name).toContain("orca bot item done");
+    }
+  });
+
   it("addresses the EM by the one name in orca-em/definition.json", () => {
     const files = [...botDirs.flatMap((d) => listFiles(path.join("bots", d))), ...listFiles("skills")];
     let seen = 0;
