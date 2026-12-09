@@ -1,0 +1,200 @@
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const orcaDir = path.join(root, "orca");
+const apply = path.join(orcaDir, "scripts", "apply.mjs");
+
+type Definition = { name: string; serverFolder: string; agent: string; skills: string[] };
+type Automation = {
+  name: string;
+  bot: string;
+  enabled: boolean;
+  trigger: string | null;
+  on: string[];
+  precheck: { command: string; timeoutSeconds: number } | null;
+  runsIn: string;
+  resultsTo: string;
+  timezone: string;
+  missedRunGraceMinutes: number;
+  prompt: string;
+};
+
+const botDirs = readdirSync(path.join(orcaDir, "bots")).sort();
+const definitions = new Map<string, Definition>(
+  botDirs.map((dir) => [dir, JSON.parse(readFileSync(path.join(orcaDir, "bots", dir, "definition.json"), "utf8"))]),
+);
+const automationFiles = readdirSync(path.join(orcaDir, "automations")).filter((f) => f.endsWith(".json"));
+const automations: Automation[] = automationFiles.map((f) =>
+  JSON.parse(readFileSync(path.join(orcaDir, "automations", f), "utf8")),
+);
+
+describe("orca definitions", () => {
+  it("has the three bots from ENG-29", () => {
+    expect(botDirs).toEqual(["developer", "orca-em", "reviewer"]);
+    expect([...definitions.values()].map((d) => d.name).sort()).toEqual(["Developer", "Orca EM", "Reviewer"]);
+  });
+
+  it("gives every bot a SOUL.md and only skills that exist", () => {
+    for (const [dir, def] of definitions) {
+      expect(existsSync(path.join(orcaDir, "bots", dir, "SOUL.md"))).toBe(true);
+      for (const skill of def.skills) {
+        expect(existsSync(path.join(orcaDir, "skills", skill, "SKILL.md")), `${dir}: ${skill}`).toBe(true);
+      }
+    }
+  });
+
+  it("uses every skill folder", () => {
+    const used = new Set([...definitions.values()].flatMap((d) => d.skills));
+    expect(readdirSync(path.join(orcaDir, "skills")).filter((s) => !used.has(s))).toEqual([]);
+  });
+
+  it("does not hold Orca-owned files or bot memory", () => {
+    for (const dir of botDirs) {
+      for (const owned of ["bot.json", "AGENTS.md", "CLAUDE.md", "MEMORY.md", "memory", ".state"]) {
+        expect(existsSync(path.join(orcaDir, "bots", dir, owned)), `${dir}/${owned}`).toBe(false);
+      }
+    }
+  });
+
+  it("names a known bot, one start condition and no webhook in each automation", () => {
+    const names = new Set<string>();
+    for (const auto of automations) {
+      expect(definitions.has(auto.bot), auto.name).toBe(true);
+      expect(Boolean(auto.trigger) || auto.on.length > 0, auto.name).toBe(true);
+      expect(names.has(auto.name), auto.name).toBe(false);
+      names.add(auto.name);
+      const text = JSON.stringify(auto);
+      expect(text).not.toMatch(/webhook|https?:\/\//i);
+      expect(text).not.toContain("/var/lib/orca/profile");
+    }
+  });
+});
+
+// A fake `orca` CLI: answers from a state file and logs each call.
+function fakeServer(state: { bots: unknown[]; automations: unknown[]; version?: string }) {
+  const dir = mkdtempSync(path.join(tmpdir(), "orca-apply-"));
+  const profile = path.join(dir, "profile");
+  mkdirSync(path.join(profile, "bots"), { recursive: true });
+  writeFileSync(path.join(dir, "state.json"), JSON.stringify(state));
+  const bin = path.join(dir, "orca");
+  writeFileSync(
+    bin,
+    `#!/usr/bin/env node
+const fs = require("fs"), dir = ${JSON.stringify(dir)};
+const args = process.argv.slice(2);
+fs.appendFileSync(dir + "/calls.log", JSON.stringify(args) + "\\n");
+const state = JSON.parse(fs.readFileSync(dir + "/state.json", "utf8"));
+if (args[0] === "--version") console.log(state.version || "1.4.299");
+else if (args[0] === "bot" && args[1] === "list") console.log(JSON.stringify({ ok: true, result: { bots: state.bots } }));
+else if (args[0] === "automations" && args[1] === "list") console.log(JSON.stringify({ ok: true, result: { automations: state.automations } }));
+else console.log(JSON.stringify({ ok: true, result: {} }));
+`,
+  );
+  chmodSync(bin, 0o755);
+  const run = (...args: string[]) => {
+    try {
+      return { code: 0, out: execFileSync("node", [apply, ...args], { encoding: "utf8", env: { ...process.env, ORCA_BIN: bin, ORCA_PROFILE_DIR: profile } }) };
+    } catch (err) {
+      const e = err as { status: number; stdout: string; stderr: string };
+      return { code: e.status, out: e.stdout + e.stderr };
+    }
+  };
+  const calls = () =>
+    existsSync(path.join(dir, "calls.log"))
+      ? readFileSync(path.join(dir, "calls.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[])
+      : [];
+  return { profile, run, calls };
+}
+
+describe("orca/scripts/apply.mjs", () => {
+  it("on an empty server lists the bots to create and changes nothing", () => {
+    const server = fakeServer({ bots: [], automations: [] });
+    const { code, out } = server.run();
+    expect(code).toBe(0);
+    expect(out).toContain('orca bot create --offer --name "Orca EM" --agent claude --purpose "You own `services/alerts`');
+    expect(out).toContain('--name "Developer"');
+    expect(out).toContain('--name "Reviewer"');
+    expect(server.calls().some((c) => c[1] === "create" || c[1] === "edit")).toBe(false);
+    expect(readdirSync(path.join(server.profile, "bots"))).toEqual([]);
+  });
+
+  it("writes the bot files and creates the automations, and a second run writes no files", () => {
+    const bots = [
+      { id: "id-em", name: "Orca EM" },
+      { id: "id-dev", name: "Developer" },
+      { id: "id-rev", name: "Reviewer" },
+    ];
+    const server = fakeServer({ bots, automations: [] });
+    for (const [folder, id] of [["alerts-em", "id-em"], ["developer", "id-dev"], ["reviewer", "id-rev"]]) {
+      mkdirSync(path.join(server.profile, "bots", folder as string));
+      writeFileSync(path.join(server.profile, "bots", folder as string, "bot.json"), JSON.stringify({ id }));
+    }
+    writeFileSync(path.join(server.profile, "bots", "alerts-em", "MEMORY.md"), "state");
+
+    const plan = server.run("--plan");
+    expect(plan.code).toBe(0);
+    expect(existsSync(path.join(server.profile, "bots", "alerts-em", "SOUL.md"))).toBe(false);
+
+    const first = server.run();
+    expect(first.code).toBe(0);
+    const em = path.join(server.profile, "bots", "alerts-em");
+    expect(readFileSync(path.join(em, "SOUL.md"), "utf8")).toBe(readFileSync(path.join(orcaDir, "bots", "orca-em", "SOUL.md"), "utf8"));
+    expect(existsSync(path.join(em, "skills", "ticket-dispatch", "SKILL.md"))).toBe(true);
+    expect(existsSync(path.join(em, "bin", "next-ticket.conf"))).toBe(true);
+    expect(readFileSync(path.join(em, "MEMORY.md"), "utf8")).toBe("state");
+    expect(readFileSync(path.join(em, "bot.json"), "utf8")).toBe(JSON.stringify({ id: "id-em" }));
+
+    const creates = server.calls().filter((c) => c[1] === "create");
+    expect(creates).toHaveLength(automations.length);
+    const merged = creates.find((c) => c.includes("GitHub: PR merged in grokbot-demo (precheck)"))!;
+    expect(merged).toContain("Orca EM");
+    expect(merged[merged.indexOf("--precheck") + 1]).toBe(`cd ${em} && bash bin/next-ticket.sh --project "Orca Demo"`);
+    expect(merged[merged.indexOf("--on") + 1]).toBe("github.pr_merged in=tristan-secord/grokbot-demo");
+    const pickup = creates.find((c) => c.includes("Pick up next Alerts ticket"))!;
+    expect(pickup).toContain("--disabled");
+    expect(pickup[pickup.indexOf("--trigger") + 1]).toBe("*/30 * * * *");
+
+    const second = server.run();
+    expect(second.code).toBe(0);
+    expect(second.out).toContain("0 new, 0 changed");
+  });
+
+  it("edits an automation it finds by name instead of creating another", () => {
+    const server = fakeServer({
+      bots: [{ id: "id-rev", name: "Reviewer" }],
+      automations: [
+        {
+          id: "auto-1",
+          name: "GitHub: Developer PR open or ready",
+          prompt: "old prompt",
+          precheck: null,
+          bot: { botId: "id-rev", runsIn: "new", resultsTo: "none" },
+          on: [],
+          rrule: null,
+          timezone: "UTC",
+          enabled: true,
+          missedRunGraceMinutes: 720,
+        },
+      ],
+    });
+    mkdirSync(path.join(server.profile, "bots", "reviewer"));
+    writeFileSync(path.join(server.profile, "bots", "reviewer", "bot.json"), JSON.stringify({ id: "id-rev" }));
+    expect(server.run().code).toBe(0);
+    const changes = server.calls().filter((c) => c[1] === "create" || c[1] === "edit");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.slice(0, 3)).toEqual(["automations", "edit", "auto-1"]);
+    expect(changes[0]).toContain("github.pr_opened in=tristan-secord/grokbot-demo from=me");
+  });
+
+  it("stops on an untested Orca version", () => {
+    const server = fakeServer({ bots: [], automations: [], version: "9.9.9" });
+    const { code, out } = server.run("--plan");
+    expect(code).toBe(1);
+    expect(out).toContain("not a tested version");
+  });
+});

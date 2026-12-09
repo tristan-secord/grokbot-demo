@@ -1,0 +1,100 @@
+# orca/
+
+The Orca bots on the current server, as files, and a script that applies them to an Orca server. A new VM clones this repo, runs the script, and gets the same bots. This follows `docs/eng-24.md` (create each bot once by hand, then apply by script). It sits beside `grokbot/` and is laid out like it, so the two setups can be compared.
+
+The files were copied from the live bots on 2026-12-09 without changes. Changing them changes the bots' behavior, so a change is a pull request for human review.
+
+## Layout
+
+```
+orca/
+  README.md
+  bots/<bot>/
+    definition.json     name in Orca, live folder name, agent, skills
+    SOUL.md             who the bot is and how it works
+    bin/                helper scripts and their config
+    .claude/settings.json
+  skills/<skill>/SKILL.md
+  automations/<name>.json
+  scripts/apply.mjs
+```
+
+| Repo folder | Orca bot | Folder on the current server | Skills |
+| --- | --- | --- | --- |
+| `bots/orca-em` | Orca EM (formerly Alerts EM) | `alerts-em` | project-lead, ticket-breakdown, ticket-dispatch |
+| `bots/developer` | Developer | `developer` | ticket-questions, ticket-work |
+| `bots/reviewer` | Reviewer | `reviewer` | pr-review-checklist |
+
+`definition.json`:
+
+```json
+{ "name": "Orca EM", "serverFolder": "alerts-em", "agent": "claude", "skills": ["project-lead", "ticket-breakdown", "ticket-dispatch"] }
+```
+
+`name` is the bot's name in Orca, which is how the script finds the bot. `serverFolder` is the folder the bot has on the current server; on another server the script finds the folder by the bot's id in `bot.json`.
+
+An automation file:
+
+```json
+{
+  "name": "GitHub: PR merged in grokbot-demo (precheck)",
+  "bot": "orca-em",
+  "enabled": true,
+  "trigger": null,
+  "on": ["github.pr_merged in=tristan-secord/grokbot-demo"],
+  "precheck": { "command": "cd {{botDir}} && bash bin/next-ticket.sh --project \"Orca Demo\"", "timeoutSeconds": 60 },
+  "runsIn": "new",
+  "resultsTo": "none",
+  "timezone": "UTC",
+  "missedRunGraceMinutes": 720,
+  "prompt": "..."
+}
+```
+
+- `name` is the key: the script edits the automation with this name, or creates it.
+- `bot` is a folder under `bots/`.
+- `trigger` is a schedule (preset, cron or RRULE) or `null`. `on` holds `--on` rules as `orca automations create` takes them. An automation has at least one of the two.
+- `{{botDir}}` in a precheck is replaced with the bot's folder on that server.
+- No secrets and no webhook URLs go in these files.
+
+## What the script owns
+
+It writes `SOUL.md`, `bin/`, `.claude/settings.json` and the listed `skills/<skill>/` into each bot's folder, and the automations named in `automations/`. It never writes `bot.json`, `AGENTS.md`, `CLAUDE.md`, `MEMORY.md`, `memory/` or `.state/` (Orca's files and the bot's state). It never deletes anything: skills or automations on the server that the repo does not list are left alone, and the script names extra skills.
+
+It never creates a bot, because creating a bot needs the owner to accept a card. It prints the `orca bot create` command for each bot that is missing.
+
+It stops on an Orca version it was not tested on (1.4.299), because the bot folder layout is undocumented. To run on another version, check the layout, then set `ORCA_APPLY_FORCE_VERSION=1`.
+
+Settings: `ORCA_BIN` (default `orca`) and `ORCA_PROFILE_DIR` (default `/var/lib/orca/profile`).
+
+## New VM: steps
+
+On the VM, with Orca 1.4.299 running headless (`orca serve`), signed in as the person who will own the bots, and Node 20 or later:
+
+1. Clone the repo:
+   ```sh
+   git clone https://github.com/tristan-secord/grokbot-demo.git
+   cd grokbot-demo
+   ```
+2. See what is missing. This changes nothing:
+   ```sh
+   node orca/scripts/apply.mjs --plan
+   ```
+3. Create each bot it lists under "Bots to create by hand". Run the printed `orca bot create --offer ...` command from a bot chat, or with `--on <vm>` from your laptop, and press **Create bot** on each card. Each bot needs this once per VM.
+4. Apply:
+   ```sh
+   node orca/scripts/apply.mjs
+   ```
+   This writes the bot files and creates the automations. It is safe to run again.
+5. Connect each bot's accounts in the Orca app, once:
+   - Orca EM: GitHub and Linear.
+   - Reviewer: GitHub.
+
+   The automations only fire where the Orca GitHub app is installed on `tristan-secord/grokbot-demo` and the Orca Linear app is installed for team ENG.
+6. Run `node orca/scripts/apply.mjs --plan` again. Every bot should show `0 new, 0 changed` and every automation `unchanged`.
+
+## Known limits
+
+- On the current server the automations run in an existing folder workspace (`folder:<id>`). That id is different on each host, so the files do not record it, and the script passes no `--workspace`. Not yet checked: which workspace `orca automations create --bot` picks on a fresh server.
+- The prompts still name the Orca EM as "Alerts EM" (for example `bot:Alerts\ EM`), as they do on the live server today. Fixing that is a behavior change for another ticket.
+- After the files change, the script has to be run again by hand. The sync on merge and the nightly drift check described in `AGENTS.md` do not exist yet (`docs/eng-24.md`, section 5.4).
