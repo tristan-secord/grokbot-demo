@@ -4,7 +4,7 @@ Ticket: https://linear.app/tristan-secord/issue/ENG-25/define-auth
 
 > Using Orca Cloud, come up with an architecture such that we have eight developers using Orca, each with their own bots, running their own scoped work, their own conversations. We can use Orca Cloud to manage logins and single sign-on.
 
-Status: proposal. This is a design document only, as the owner decided (see the PR). It changes no code, no bot file and no infrastructure. Every choice below that is not already in an approved plan is marked **Proposed** and needs a human decision before work starts. Gaps are listed under [Open questions](#open-questions).
+Status: proposal. This is a design document only, as the owner decided (see the PR). It changes no code, no bot file and no infrastructure. Choices the owner has answered are marked **Decided (owner)**. Every other choice that is not already in an approved plan is marked **Proposed** and needs a human decision before work starts. Gaps are listed under [Open questions](#open-questions).
 
 ## 1. Goals
 
@@ -50,7 +50,8 @@ What Orca Cloud provides for SSO (protocol, supported identity providers, direct
  ┌──────────────┐           ┌──────────────┐            ┌──────────────┐
  │ Dev A        │           │ Dev B        │    ...     │ Dev H        │
  │ Orca runtime │           │ Orca runtime │            │ Orca runtime │
- │ (own host)   │           │ (own host)   │            │ (own host)   │
+ │ headless on  │           │ headless on  │            │ headless on  │
+ │ a server,24/7│           │ a server,24/7│            │ a server,24/7│
  │  bots owned  │           │  bots owned  │            │  bots owned  │
  │  by Dev A    │           │  by Dev B    │            │  by Dev H    │
  │  chats, runs,│           │  chats, runs,│            │  chats, runs,│
@@ -59,6 +60,9 @@ What Orca Cloud provides for SSO (protocol, supported identity providers, direct
         │ connectors act as the developer or as a shared app (§6)
         ▼                           ▼                           ▼
    GitHub · Linear · Slack · AI Agent Harness MCP (EM-bot identity → owner)
+
+ Each developer's Mac runs only the Orca client, paired to that developer's
+ server runtime (`orca environment add`), for chatting and reviewing.
 ```
 
 Three layers, each with one owner:
@@ -86,9 +90,14 @@ Capabilities this needs from Orca Cloud, to confirm (open question 1): SSO enfor
 
 ### 5.1 Runtime
 
-**Proposed: one Orca runtime per developer.** Each developer runs Orca on their own laptop, or on one cloud host paired to them. A runtime belongs to exactly one signed-in user. Bots, chats, agent sessions, worktrees and orchestration runs live in that runtime, so separation of conversations follows from separation of runtimes rather than from per-record access checks.
+**Decided (owner): each developer's runtime runs on a server, always on, for 24/7 automation; not on the developer's Mac.**
 
-The alternative, one shared runtime with per-user access control inside it, is simpler to operate but makes every chat and session a shared-store record that needs correct filtering. Not recommended for eight people; listed as open question 3 in case Orca Cloud offers a managed multi-user runtime.
+- **One Orca runtime per developer.** A runtime belongs to exactly one signed-in user. Bots, chats, agent sessions, worktrees and orchestration runs live in that runtime, so separation of conversations follows from separation of runtimes rather than from per-record access checks.
+- **Headless on a server.** Each runtime runs headless with `orca serve` and stays up around the clock. It does not depend on anyone being signed in on a laptop.
+- **The Mac is only a client.** A developer's Mac pairs to their own server runtime with `orca environment add` and is used to chat with their bots and review work. Closing the laptop, or the laptop being offline, does not stop the runtime or its bots.
+- **24/7 automation.** EM and Developer bots keep picking up tickets and handing them off to developers through the night with nobody signed in on a laptop. A developer who opens their Mac in the morning sees the overnight chats, runs, worktrees and pull requests in their paired runtime.
+
+Not decided: whether the eight runtimes share one server or each gets its own host (open question 3). Either way there is still one runtime per developer.
 
 ### 5.2 Bots
 
@@ -105,7 +114,7 @@ The bot *roles* stay defined once, in `grokbot/bots/` and `grokbot/skills/`. Wha
 ### 5.3 Conversations
 
 - A bot chat belongs to the bot instance, and so to its owner. Another developer cannot list or open it (`orca bot chats` only shows the caller's bots).
-- Agent sessions started by a developer's bot are linked to that developer's worktree and orchestration run. Full-text session search (`orca search`) runs on one host, so it only searches that developer's sessions.
+- Agent sessions started by a developer's bot are linked to that developer's worktree and orchestration run. Full-text session search (`orca search`) runs against one runtime, so it only searches that developer's sessions.
 - Slack: a bot instance DMs its own owner. A project with a channel in `projects.md` posts ticket threads in that channel and tags the owning developer; it does not post into another developer's DMs.
 - Harness sessions (`ask_em`, `resume`): the question goes to the EM bot instance that started the task, which is the owner's instance. Only that instance, or its owner, resumes the session.
 
@@ -127,21 +136,21 @@ Each connector (GitHub, Linear, Slack, Google) either signs in as the developer 
 
 - **GitHub:** bots push branches and open PRs through the GitHub App (as the harness already does), with the owning developer named in the PR body. Developers review and merge with their own GitHub accounts. A bot never holds a developer's personal token.
 - **Linear and Slack:** one shared bot app per service, with the owner recorded on each comment or message. Per-developer sign-in is the alternative; which one is open question 6. This overlaps with harness open question 6 (Linear identity).
-- **Model provider accounts:** the harness requires API keys from the Commercial org with ZDR, held only by the proxy. Agents that a developer's bots run locally (`orca account add`) would use the developer's own Claude login unless we require otherwise. Whether local agent runs must also use the ZDR org is open question 7.
+- **Model provider accounts:** the harness requires API keys from the Commercial org with ZDR, held only by the proxy. Agents that a developer's bots start on that developer's server runtime (accounts registered there with `orca account add`) would use whatever account is registered on the runtime, for example the developer's own Claude login, unless we require otherwise. Whether agents on the server runtimes must also use the ZDR org is open question 7.
 
 ## 7. Lifecycle
 
 **Onboarding** (Admin, then developer):
 
 1. Admin adds the person to the identity provider group. Directory sync creates the Orca Cloud user with the Developer role.
-2. Developer signs in to Orca with SSO and pairs their runtime.
+2. The developer's headless runtime is started on the server (`orca serve`; who operates the servers is open question 3). The developer signs in to Orca with SSO and pairs their Mac to it as a client (`orca environment add`).
 3. Developer's runtime receives instances of the shared bot roles from the repo definitions (mechanism: open question 4).
 4. Developer signs in each connector that is per developer (if any, per open question 6).
 5. Admin adds the developer to the GitHub organization and Linear team.
 
 **Offboarding** (Admin):
 
-1. Remove from the identity provider group. SSO sign-in stops; directory sync deactivates the Orca Cloud user and revokes paired runtimes.
+1. Remove from the identity provider group. SSO sign-in stops; directory sync deactivates the Orca Cloud user and revokes their paired clients. That developer's server runtime is shut down, so their bots stop picking up work overnight.
 2. Stop that developer's running harness tasks (an Admin action; the harness has no per-owner stop today, see open question 8).
 3. Reassign open tickets and PRs. Decide whether the developer's bot memory and chats are archived or deleted (open question 9).
 4. Remove from GitHub and Linear.
@@ -159,11 +168,11 @@ Each needs an answer from the owner before implementation tickets are written. N
 
 1. **Orca Cloud capabilities.** Does Orca Cloud support SSO enforcement per organization, group-to-role mapping, directory sync (SCIM) or a deprovisioning hook, and an admin view of members and paired runtimes? Which protocol (SAML, OIDC)?
 2. **Identity provider.** Which provider (for example Google Workspace, Okta, Microsoft Entra), and is MFA already enforced there?
-3. **Runtime placement.** One runtime per developer on their own laptop, one cloud host per developer, or a managed multi-user runtime if Orca Cloud offers one?
+3. **Server layout.** Runtimes run headless on a server, always on (decided by the owner). Do the eight per-developer runtimes share one server, or does each get its own host? Where do the servers live and who operates them?
 4. **Bot sync with per-developer instances.** How the merge-to-`main` sync and the nightly drift check address eight instances of each role, and how instances are named.
 5. **Shared or per-developer Reviewer and QA.** Proposed shared; needs confirmation.
 6. **Connector identity.** For Linear and Slack, a shared bot app with the owner recorded, or each developer's own sign-in?
-7. **Model accounts for local agents.** Must agents started from a developer's runtime use the ZDR Commercial org, as harness tasks do, or may they use personal Claude logins?
+7. **Model accounts for agents on the server runtimes.** Must agents started from a developer's server runtime use the ZDR Commercial org, as harness tasks do, or may they use the developer's personal Claude login registered on that runtime?
 8. **Per-owner stop.** Should Admin (or the owner) be able to stop all harness tasks of one developer, between "one task" and "stop-all"?
 9. **Data on offboarding.** Are a departing developer's bot memory, chats and saved sessions archived (and for how long) or deleted?
 10. **Visibility between developers.** Should a lead or Admin be able to read other developers' bot chats or sessions (for example for incident review), or are they strictly private?
