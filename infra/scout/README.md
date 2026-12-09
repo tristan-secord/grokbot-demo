@@ -40,7 +40,7 @@ All in `spaces-poc-513618`, region `us-central1`. Every resource that supports l
 | Service account | `scout-vm` | Defined in `identity.tf` (ENG-32). `roles/logging.logWriter` on the project; `secretAccessor` on `scout-anthropic-api-key` only. No other role. |
 | Secret | `scout-anthropic-api-key` | Container only. No version or value in code or state. |
 | Internal address | `scout-ilb` | Reserved in `scout-subnet`. The one address clients dial. |
-| Instance template | `scout-*` | `e2-medium`, Debian 12, 20 GB pd-balanced, **Spot** (`instance_termination_action = DELETE`), Shielded VM, no external IP, OS Login, project SSH keys blocked, serial port off. |
+| Instance template | `scout-*` | `e2-medium`, Debian 12, 20 GB pd-balanced, **Spot** (`instance_termination_action = STOP`; GCP rejects `DELETE` in a managed instance group), Shielded VM, no external IP, OS Login, project SSH keys blocked, serial port off. |
 | Managed instance group | `scout-mig` (regional) | Target size `instance_count` (1). Zones a, b, c, f with target shape `ANY`, so a preempted VM comes back wherever Spot capacity exists. Autohealing on the Orca port after 15 minutes. |
 | Health check | `scout-orca` (regional, TCP) | Orca port. Used by the load balancer and autohealing. |
 | Internal load balancer | backend service and forwarding rule `scout-orca` | Passthrough TCP on `scout-ilb:16768`. |
@@ -100,7 +100,7 @@ Not allowed, compared with orca-poc: `api.github.com`, `codeload.github.com`, Li
 
 ### Residual gaps
 
-- The install hosts (GitHub release assets, npm, Node.js, Debian) are needed on every boot, because a preempted VM comes back with a fresh disk and reinstalls. They stay reachable at runtime, so a prompt-injected agent could fetch from them. Scout holds no credential for any of them. Removing them needs a pre-built image (follow-up, not in this ticket).
+- The install hosts (GitHub release assets, npm, Node.js, Debian) are needed whenever the group recreates the VM (after preemption or autohealing), because the recreated VM gets a new boot disk and reinstalls. They stay reachable at runtime, so a prompt-injected agent could fetch from them. Scout holds no credential for any of them. Removing them needs a pre-built image (follow-up, not in this ticket).
 - As in orca-poc: FQDN rules match the IPs each name resolves to, so other names on the same shared front ends (GitHub's and Fastly's CDNs) are reachable too; it is not SNI or L7 filtering. No wildcards.
 - `*.googleapis.com` is reachable as a whole through the VIP; the service account's IAM (logs, one secret) is the control there.
 - Claude Code's own client-side `WebFetch` tool fetches from the VM and is blocked by this allowlist. The Researcher bot must use the hosted server tools (`web_search`, `web_fetch`) on `api.anthropic.com`; configuring the bot is not part of this ticket.
@@ -186,7 +186,9 @@ Pair a client (needs IAP SSH, so `allow_iap_ssh = true` while you do it): on the
 
 ## Preemption
 
-Spot VMs can be stopped at any time. `instance_termination_action = DELETE` and the managed instance group recreate it (in any of `zones`) with a fresh boot disk; first boot takes several minutes. The load-balancer address stays the same, but **Orca's state on the disk is lost**: bot memory, the pairing offer and paired clients. Clients must pair again after a preemption. Keeping that state would need a stateful disk in the group; it is listed as an open question on the PR.
+Spot VMs can be preempted at any time. The template sets `instance_termination_action = STOP`, because GCP rejects a managed instance group whose template uses `DELETE` ("Spot virtual machines with termination action set to DELETE cannot be used with Managed Instance Groups."). Compute Engine stops the preempted VM, and per Google's Spot VM docs, "If Compute Engine stops one or more Spot VMs in a MIG, the group repeatedly tries to recreate those VMs using the specified instance template", in any of `zones` once capacity is available. The load-balancer address stays the same.
+
+The group is stateless (no stateful disk), and Google's stateful-MIG docs say that when a stateless VM is recreated, its disks "are deleted or recreated from scratch". So a recreated VM boots from a new Debian disk, the startup script installs everything again (it runs on every boot), and first boot takes several minutes. **Orca's state on the disk is lost**: bot memory, the pairing offer and paired clients. Clients must pair again after a preemption. This follows Google's docs and has not been observed on a live preemption. After one, `gcloud compute instance-groups managed list-instances scout-mig ...` and the VM's creation time show whether it was recreated or restarted in place. Keeping the state would need a stateful disk in the group; it is listed as an open question on the PR.
 
 ## Stopping and destroying
 

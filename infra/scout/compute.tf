@@ -1,8 +1,8 @@
 # Scout: one Spot VM in a regional managed instance group, behind an internal
 # passthrough TCP load balancer on a reserved internal address. The group
-# recreates the VM when Spot preempts it (instance_termination_action = DELETE)
-# or when autohealing finds the Orca port closed; clients keep dialling the same
-# load-balancer address.
+# recreates the VM when Spot preempts it (Compute Engine stops it; the group
+# recreates it from the template) or when autohealing finds the Orca port
+# closed; clients keep dialling the same load-balancer address.
 
 locals {
   images_dir = "${path.module}/../../images/scout"
@@ -39,11 +39,14 @@ resource "google_compute_instance_template" "this" {
   }
 
   scheduling {
-    provisioning_model          = "SPOT"
-    preemptible                 = true
-    automatic_restart           = false
-    on_host_maintenance         = "TERMINATE"
-    instance_termination_action = "DELETE"
+    provisioning_model  = "SPOT"
+    preemptible         = true
+    automatic_restart   = false
+    on_host_maintenance = "TERMINATE"
+    # STOP, not DELETE: GCP rejects a MIG whose template uses DELETE ("Spot
+    # virtual machines with termination action set to DELETE cannot be used
+    # with Managed Instance Groups."). The group recreates stopped Spot VMs.
+    instance_termination_action = "STOP"
   }
 
   shielded_instance_config {

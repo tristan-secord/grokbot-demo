@@ -45,7 +45,7 @@ variable "machine_type" {
 }
 
 variable "boot_disk_size_gb" {
-  description = "Boot disk size (pd-balanced) in GB. The disk is deleted with the VM on preemption."
+  description = "Boot disk size (pd-balanced) in GB. When the group recreates a preempted VM, it builds a new boot disk from the image."
   type        = number
   default     = 20
 }

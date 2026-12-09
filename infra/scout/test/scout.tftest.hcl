@@ -43,8 +43,8 @@ run "spot_mig_behind_internal_lb" {
   command = plan
 
   assert {
-    condition     = google_compute_instance_template.this.scheduling[0].provisioning_model == "SPOT" && google_compute_instance_template.this.scheduling[0].instance_termination_action == "DELETE"
-    error_message = "The Scout VM must be Spot and deleted on preemption so the group recreates it."
+    condition     = google_compute_instance_template.this.scheduling[0].provisioning_model == "SPOT" && google_compute_instance_template.this.scheduling[0].instance_termination_action == "STOP"
+    error_message = "The Scout VM must be Spot with termination action STOP; GCP rejects DELETE in a managed instance group."
   }
 
   assert {
