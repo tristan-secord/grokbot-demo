@@ -116,11 +116,40 @@ describe("orca/scripts/apply.mjs", () => {
     const server = fakeServer({ bots: [], automations: [] });
     const { code, out } = server.run();
     expect(code).toBe(0);
-    expect(out).toContain('orca bot create --offer --name "Orca EM" --agent claude --purpose "You own `services/alerts`');
-    expect(out).toContain('--name "Developer"');
-    expect(out).toContain('--name "Reviewer"');
+    expect(out).toContain("orca bot create --offer --name 'Orca EM' --agent 'claude' --purpose 'You own `services/alerts`");
+    expect(out).toContain("--name 'Developer'");
+    expect(out).toContain("--name 'Reviewer'");
     expect(server.calls().some((c) => c[1] === "create" || c[1] === "edit")).toBe(false);
     expect(readdirSync(path.join(server.profile, "bots"))).toEqual([]);
+  });
+
+  it("prints bot create commands that pass the name and purpose through a shell unchanged", () => {
+    const { out } = fakeServer({ bots: [], automations: [] }).run();
+    const lines = out.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("orca bot create "));
+    expect(lines).toHaveLength(3);
+    let withBackticks = 0;
+    for (const [dir, def] of definitions) {
+      const line = lines.find((l) => l.includes(`--name '${def.name}'`))!;
+      // Paste the line into bash with `orca` as a function that prints its arguments, one per line.
+      const args = execFileSync("bash", ["-c", `orca() { printf '%s\\n' "$@"; }\n${line}`], { encoding: "utf8" }).split("\n");
+      const soul = readFileSync(path.join(orcaDir, "bots", dir, "SOUL.md"), "utf8");
+      const purpose = soul.split(/\n\s*\n/)[1]!.trim().replace(/\s+/g, " ");
+      if (purpose.includes("`")) withBackticks++;
+      expect(args[args.indexOf("--name") + 1]).toBe(def.name);
+      expect(args[args.indexOf("--purpose") + 1]).toBe(purpose);
+    }
+    expect(withBackticks).toBeGreaterThan(0);
+  });
+
+  it("quotes single quotes, backticks and $ for the shell", () => {
+    const value = "it's `date` and $HOME \\ \"x\"";
+    const quoted = execFileSync(
+      "node",
+      ["--input-type=module", "-e", `import { shellQuote } from ${JSON.stringify(apply)}; process.stdout.write(shellQuote(process.argv[1]));`, value],
+      { encoding: "utf8" },
+    );
+    expect(quoted).toBe(`'it'\\''s \`date\` and $HOME \\ "x"'`);
+    expect(execFileSync("bash", ["-c", `printf '%s' ${quoted}`], { encoding: "utf8" })).toBe(value);
   });
 
   it("writes the bot files and creates the automations, and a second run writes no files", () => {

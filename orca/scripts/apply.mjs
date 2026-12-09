@@ -79,6 +79,11 @@ export function purposeOf(bot) {
   return (paragraphs[0] ?? "").replace(/\s+/g, " ");
 }
 
+/** Quote a value for a POSIX shell, so a printed command can be pasted as is. */
+export function shellQuote(value) {
+  return `'${String(value).replaceAll("'", `'\\''`)}'`;
+}
+
 // ---------- automations: repo file <-> orca CLI ----------
 
 /** Render one saved event (from `orca automations list --json`) as an --on rule. */
@@ -299,7 +304,7 @@ function main(argv) {
   if (missing.length) {
     console.log("\nBots to create by hand (each needs the owner to press Create bot on the card):");
     for (const def of missing) {
-      console.log(`  orca bot create --offer --name ${JSON.stringify(def.name)} --agent ${def.agent} --purpose ${JSON.stringify(purposeOf(def))}`);
+      console.log(`  orca bot create --offer --name ${shellQuote(def.name)} --agent ${shellQuote(def.agent)} --purpose ${shellQuote(purposeOf(def))}`);
     }
     console.log("Then run this script again.");
   } else {
