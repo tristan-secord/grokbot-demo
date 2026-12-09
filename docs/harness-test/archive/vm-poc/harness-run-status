@@ -1,0 +1,13 @@
+#!/bin/bash
+# usage: harness-run-status <run-id>  -> JSON with state, seconds, usage/cost if finished
+D=$HOME/runs/$1
+[ -d "$D" ] || { echo '{"error":"unknown run"}'; exit 1; }
+if [ -f "$D/done" ]; then
+  python3 - "$D" <<'P'
+import json,sys,os
+d=sys.argv[1]
+try: r=json.load(open(d+'/result.json'))
+except Exception as e: r={"parse_error":str(e)}
+print(json.dumps({"state":"finished","seconds":open(d+'/seconds').read().strip(),"cost_usd":r.get("total_cost_usd"),"usage":r.get("usage"),"num_turns":r.get("num_turns"),"result":str(r.get("result"))[:1500]}))
+P
+else echo '{"state":"running"}'; fi
