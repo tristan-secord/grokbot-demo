@@ -1,0 +1,61 @@
+name: Harness image
+
+# Rebuilds the hardened task image and publishes it to image family harness-task
+# (infra/harness/scripts/build-image.sh). No schedule: the image changes only when
+# its source changes on main or someone runs this by hand.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - infra/harness/image/**
+      - infra/harness/scripts/build-image.sh
+      - .github/workflows/harness-image.yml
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: harness-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and publish harness-task image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+      GCP_IMAGE_CI_SA: ${{ vars.GCP_IMAGE_CI_SA }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [[ -z "$GCP_WIF_PROVIDER" || -z "$GCP_IMAGE_CI_SA" ]]; then
+            echo "::notice title=Harness image build skipped::Repository variables GCP_WIF_PROVIDER and GCP_IMAGE_CI_SA are not both set. See infra/harness/RUNBOOK.md (Hardened image)."
+            echo "configured=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::The image is published from main only (ref is $GITHUB_REF)."
+            exit 1
+          fi
+          echo "configured=true" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.configured == 'true'
+
+      - uses: google-github-actions/auth@v2
+        if: steps.config.outputs.configured == 'true'
+        with:
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_IMAGE_CI_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        if: steps.config.outputs.configured == 'true'
+
+      - name: Build image
+        if: steps.config.outputs.configured == 'true'
+        run: infra/harness/scripts/build-image.sh

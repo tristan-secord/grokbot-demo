@@ -2,6 +2,97 @@
 
 Steps a human does by hand. Infrastructure that Terraform manages is in `README.md`.
 
+## Hardened image (T3, Linear ENG-4)
+
+Goal: image family `harness-task` holds a Shielded-VM image with Claude Code 2.1.337, Node.js 22, the managed settings and `kill_all` v2, rebuilt by GitHub Actions when its source changes on `main`. What the image contains and how task units work is in `images/harness-task/README.md`; the Terraform it needs is in `README.md` ("What T3 (hardened image) creates").
+
+Who: Tristan, with `gcloud` logged in as a project Owner (or equivalent), Terraform, `jq`, and `gh` logged in as the repository admin.
+
+### 1. Apply (after ENG-3)
+
+The build subnet, its NAT and the firewall rules live on ENG-3's `harness` network (`network.tf`, same module). Apply the network with the rest of the module, then:
+
+```bash
+terraform -chdir=infra/harness init -backend-config=backend.hcl
+terraform -chdir=infra/harness plan -out=tfplan
+```
+
+Expect creates only: the `iamcredentials`, `iap` and `sts` APIs (if ENG-3 did not already enable IAP), subnet `harness-image-build`, router `harness-image-build-router`, NAT `harness-image-build-nat`, firewall rules `harness-image-builder-allow-egress` and `harness-image-test-allow-iap-ssh`, service accounts `harness-image-builder` and `harness-image-ci`, custom role `harnessImageCi` and its project binding, the `serviceAccountUser` binding on the builder SA, the `networkUser` binding on the subnet, pool `harness-github`, provider `github`, and the `workloadIdentityUser` binding.
+
+```bash
+terraform -chdir=infra/harness apply tfplan
+infra/harness/scripts/check-iam.sh   # still passes: no basic roles, no secretAccessor for the new SAs
+```
+
+Before ENG-3 is applied, only the identity part can be applied, if wanted:
+
+```bash
+terraform -chdir=infra/harness apply \
+  -target=google_project_service.this \
+  -target=google_project_iam_member.image_ci \
+  -target=google_service_account_iam_member.image_ci_acts_as_builder \
+  -target=google_iam_workload_identity_pool_provider.github \
+  -target=google_service_account_iam_member.image_ci_wif_main
+```
+
+### 2. Set the GitHub repository variables
+
+They are not secrets (a provider name and an email). Until both are set, the workflow skips with a notice.
+
+```bash
+gh variable set GCP_WIF_PROVIDER --repo tristan-secord/grokbot-demo \
+  --body "$(terraform -chdir=infra/harness output -raw github_wif_provider)"
+gh variable set GCP_IMAGE_CI_SA --repo tristan-secord/grokbot-demo \
+  --body "$(terraform -chdir=infra/harness output -raw image_ci_service_account)"
+gh variable list --repo tristan-secord/grokbot-demo
+```
+
+`GCP_WIF_PROVIDER` looks like `projects/<project number>/locations/global/workloadIdentityPools/harness-github/providers/github`.
+
+### 3. Build the image by hand (optional; CI does the same)
+
+As yourself (needs to create VMs and images, and `iam.serviceAccountUser` on `harness-image-builder`; an Owner has both):
+
+```bash
+images/harness-task/scripts/build-image.sh
+```
+
+Or exactly as CI does, impersonating the CI service account (needs `roles/iam.serviceAccountTokenCreator` on it):
+
+```bash
+CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT=harness-image-ci@spaces-poc-513618.iam.gserviceaccount.com \
+  images/harness-task/scripts/build-image.sh
+```
+
+It takes the builder's provisioning time plus image creation, prints progress, and ends with `IMAGE=harness-task-<timestamp>-<sha>`. On failure it prints the builder's last serial console lines and deletes the builder. If the script is killed hard, delete a leftover builder by hand:
+
+```bash
+gcloud compute instances list --project spaces-poc-513618 --filter='name~^harness-image-'
+gcloud compute instances delete <name> --project spaces-poc-513618 --zone us-central1-a --quiet
+```
+
+### 4. Check the image
+
+Needs IAP tunnel access (`roles/iap.tunnelResourceAccessor`; Owners have it) and `jq`.
+
+```bash
+images/harness-task/scripts/check-image.sh                       # latest image in family harness-task
+images/harness-task/scripts/check-image.sh harness-task-<...>    # a specific image
+```
+
+It boots `harness-image-check-<timestamp>` (Shielded VM, no external IP, no service account, build subnet), SSHes in through IAP, prints PASS/FAIL for: Shielded VM config (outside), no external IP, `UEFI_COMPATIBLE` on the image, Secure Boot on in firmware, `claude --version` = 2.1.337, Node major 22, managed settings owner/mode and every key, `/opt/harness/bin` and `kill_all` root-owned, `unattended-upgrades` absent and the apt timers inactive, and the `kill_all` test (a task unit running a background loop as `agent`, one process ignoring SIGTERM; `kill_all` exits 0, the cgroup is empty, no `agent` process remains, under 5 s). It deletes the VM on exit and exits 0 only if everything passed.
+
+### 5. Trigger the workflow
+
+It runs by itself on a push to `main` that changes the baked image source (`images/harness-task/{provision.sh,startup.sh,versions.env,files/**}`), `images/harness-task/scripts/build-image.sh` or the workflow file. To run it by hand (from `main` only; the CI identity is bound to `refs/heads/main`):
+
+```bash
+gh workflow run harness-image.yml --repo tristan-secord/grokbot-demo --ref main
+gh run watch --repo tristan-secord/grokbot-demo "$(gh run list --repo tristan-secord/grokbot-demo --workflow harness-image.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+Then run step 4 against the new image. There is no schedule: to pick up OS patches, run the workflow (or step 3).
+
 ## GitHub App and guardrails (T7, Linear ENG-7)
 
 Goal: the harness has a GitHub App whose installation tokens can push branches and open pull requests on `tristan-secord/grokbot-demo`, and nothing else; `main` is protected so those tokens cannot push to it directly. `main` requires 0 approvals, so the tokens can merge a pull request; the proxy (ENG-8) blocks that (decision 3 below). The proxy (T6) will mint the tokens from the App's private key; nothing else holds the key.

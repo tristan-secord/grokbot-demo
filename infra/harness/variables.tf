@@ -33,3 +33,15 @@ variable "proxy_ports" {
   type        = list(string)
   default     = ["3128"]
 }
+
+variable "image_build_subnet_cidr" {
+  description = "Primary range of the image build subnet (builder VM and check-image.sh test VM). Must not overlap the ENG-3 task (10.20.0.0/22) and proxy (10.20.8.0/26) subnets."
+  type        = string
+  default     = "10.20.9.0/28"
+}
+
+variable "github_repository" {
+  description = "GitHub repository (owner/name) whose Actions may authenticate through the harness Workload Identity pool."
+  type        = string
+  default     = "tristan-secord/grokbot-demo"
+}
