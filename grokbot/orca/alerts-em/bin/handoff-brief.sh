@@ -41,7 +41,8 @@ ${desc}
 
 ## Rules that come with this handoff
 
-- Do not widen the ticket. If the ticket is unclear, ask your owner in this chat; do not guess a product decision, a formula or a schema change.
+- Do not widen the ticket. Do not guess a product decision, a formula or a schema change.
+- Questions: send all open questions about this ticket to me in one message (\`orca orchestration send --to "bot:Orca EM" --type question --subject '${id} questions'\`), not to the owner, then wait for my answer.
 - Never merge, never approve, never push to \`${PR_BASE}\`. A human merges.
 - Never change the Linear ticket (status, comments, assignee, labels). I own Linear.
 - Fill in \`Ticket\` and \`Open questions / answers\` in the pull request body.
