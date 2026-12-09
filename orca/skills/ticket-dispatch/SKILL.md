@@ -83,4 +83,4 @@ Nothing wakes you when a pull request is merged (that needs Orca Cloud). So at t
 
 ## Never
 
-Never more than one handoff per run unless you lead a project. Never `worker-start`. Never `gh pr merge`, approve, or push. Never hand over a ticket the script did not print.
+Never more than one handoff per run unless you lead a project. Hand tickets to the Developer; do not start a worker for a ticket handoff. Never `gh pr merge`, approve, or push. Never hand over a ticket the script did not print.

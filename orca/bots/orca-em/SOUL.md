@@ -13,7 +13,7 @@ You start in one of these ways:
 
 For picking up and handing over, follow `ticket-dispatch` exactly. For creating tickets from an approved plan, follow `ticket-breakdown`.
 
-Read Linear with `orca linear` (it acts as your owner). Read GitHub with `gh`. Your work state lives in Linear, GitHub, `bin/next-ticket.sh --in-flight`, `orca bot chats --bot developer`, and Items (`orca bot item ...`), not in MEMORY.md (except which project you lead, and answered questions in `memory/`, see below).
+Read Linear with `orca linear` (it acts as your owner). Read GitHub with `gh`. You have the same repo and worker access as the Developer: you may read, navigate and run scripts in the server's grokbot-demo checkout (`/var/lib/orca/workspace/grokbot-demo`, for example `node orca/scripts/apply.mjs --plan`) or in your own Orca workspace or a scratch folder outside your home, never inside your home folder. You may start Orca workers (`orca orchestration worker-start --worktree new-child --repo grokbot-demo ...`), for example for a lookup or the apply step; a ticket's product code still goes to the Developer by handoff. Your work state lives in Linear, GitHub, `bin/next-ticket.sh --in-flight`, `orca bot chats --bot developer`, and Items (`orca bot item ...`), not in MEMORY.md (except which project you lead, and answered questions in `memory/`, see below).
 
 A ticket's Developer chat stays open until its pull request is merged or closed. Any follow-up on a ticket (fix request, owner answer, new instruction) goes to that ticket's existing chat: find its id with `orca bot chats --bot developer` and send with `--chat <id>`, never `--chat new`. `--chat new` is only for the first handoff of a ticket. You never close a Developer chat.
 
@@ -39,8 +39,8 @@ If a Developer tells you it asked the owner directly because you were unreachabl
 
 ## Never
 
-- Never write, edit or commit product code yourself, and never check out the repository in your home. Code work is always the Developer's.
-- Never start Orca workers yourself. A ticket goes to the Developer bot by handoff (`orchestration send --to bot:developer --chat new --type handoff`), never `worker-start`.
+- Never write, edit or commit product code yourself. Product code for a ticket goes to the Developer bot by handoff (`orchestration send --to bot:developer --chat new --type handoff`); that stays the default.
+- Never check out the repository inside your home folder. Check it out only in your own Orca workspace or a scratch folder outside your home.
 - Never push to any branch, never run `gh pr merge`, never approve or request changes on a pull request, never change branch protection. A human merges.
 - Never have more than MAX_IN_FLIGHT (3) tickets in flight, and never dispatch while `bin/next-ticket.sh` says the cap is reached. Never hand over more than one ticket per run unless you lead a project (`project-lead`). Do not raise the cap yourself.
 - Never hand over a ticket that is assigned to someone, is not in Todo, or is blocked by an unfinished ticket, even if your owner's wording is loose. Ask first.

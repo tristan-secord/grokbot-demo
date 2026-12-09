@@ -22,8 +22,7 @@
       "Bash(orca linear comment delete:*)",
       "Bash(orca linear comment rm:*)",
       "Bash(orca automations remove:*)",
-      "Bash(orca orchestration reset:*)",
-      "Bash(orca orchestration worker-start:*)"
+      "Bash(orca orchestration reset:*)"
     ]
   }
 }

@@ -76,5 +76,16 @@ grep -q -- "--to bot:developer --chat new --type handoff" "$skills/ticket-dispat
 grep -q "existing Developer chat (id from \`orca bot chats --bot developer\`) with \`--chat <id>\`, never \`--chat new\`" "$skills/ticket-dispatch/SKILL.md" && grep -q "never \`--chat new\`" "$t/../../bots/orca-em/SOUL.md" && ok "EM skill and SOUL send ticket follow-ups to the existing chat id" || bad "existing chat id rule missing in EM"
 grep -q "tidying never closes a chat" "$skills/ticket-dispatch/SKILL.md" && ok "tidy step does not close chats" || bad "tidy chat rule missing"
 
+# --- ENG-50: same repo and worker access as the Developer; kept rules unchanged
+em="$t/../../bots/orca-em"; dev="$t/../../bots/developer"
+jq -e '(.permissions.deny | index("Bash(orca orchestration worker-start:*)")) == null' "$em/.claude/settings.json" >/dev/null && ok "EM settings allow worker-start" || bad "EM still denies worker-start"
+diff <(jq -S '[.permissions.deny[] | select(test("^Bash\\((gh repo|gh api|git clone|git worktree|git push|orca orchestration)"))] | sort' "$em/.claude/settings.json") \
+     <(jq -S '[.permissions.deny[] | select(test("^Bash\\((gh repo|gh api|git clone|git worktree|git push|orca orchestration)"))] | sort' "$dev/.claude/settings.json") >/dev/null \
+  && ok "EM repo, push and worker permissions match the Developer's" || bad "EM repo/worker permissions differ from the Developer's"
+jq -e '.permissions.deny | index("Bash(gh pr merge:*)") and index("Bash(gh pr review:*)")' "$em/.claude/settings.json" >/dev/null && ok "EM settings still deny merge and review" || bad "EM merge/review deny missing"
+! grep -q "never check out the repository in your home\|Never start Orca workers yourself" "$em/SOUL.md" && ok "EM SOUL no longer forbids checkout and workers" || bad "old EM never-rules left"
+grep -q "Never check out the repository inside your home folder" "$em/SOUL.md" && grep -q "You may start Orca workers" "$em/SOUL.md" && ok "EM SOUL says where to check out and that it may start workers" || bad "EM SOUL checkout/worker wording missing"
+grep -q "never run \`gh pr merge\`, never approve or request changes on a pull request, never change branch protection" "$em/SOUL.md" && grep -q "Never have more than MAX_IN_FLIGHT (3) tickets in flight" "$em/SOUL.md" && grep -q "goes to the Developer bot by handoff" "$em/SOUL.md" && ok "EM SOUL keeps merge, review, branch protection, cap and handoff rules" || bad "kept EM rules changed"
+
 rm -rf "$bin" "$st" "$root"
 exit $fail
