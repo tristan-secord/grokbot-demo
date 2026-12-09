@@ -1,0 +1,6 @@
+{
+  "name": "Orca EM",
+  "serverFolder": "alerts-em",
+  "agent": "claude",
+  "skills": ["project-lead", "ticket-breakdown", "ticket-dispatch"]
+}

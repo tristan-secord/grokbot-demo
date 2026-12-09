@@ -1,0 +1,16 @@
+{
+  "name": "GitHub: Developer PR open or ready",
+  "bot": "reviewer",
+  "enabled": true,
+  "trigger": null,
+  "on": [
+    "github.pr_opened in=tristan-secord/grokbot-demo from=me",
+    "github.pr_ready in=tristan-secord/grokbot-demo"
+  ],
+  "precheck": null,
+  "runsIn": "new",
+  "resultsTo": "none",
+  "timezone": "UTC",
+  "missedRunGraceMinutes": 720,
+  "prompt": "A pull request was opened or marked ready in tristan-secord/grokbot-demo. Check it with gh pr view: only if it is not a draft and its head branch starts with dev/, continue; otherwise final message only NO_REPLY. Review it once against its Linear ticket (the id is in the branch name, e.g. dev/eng-27 is ENG-27) and the repo rules in grokbot/skills/review-*.md. Post a comment review on the PR only (gh pr review --comment): never approve, request changes, merge or push. You are already cleared to post comment reviews; do not ask the owner for approval. If something needs fixing: find the Developer chat for that ticket with orca bot chats --bot developer (its title contains the ticket id; the id is the chat session id) and send it your findings in your own words with orca orchestration send --to bot:developer --chat <that id> --type handoff --subject \"<ticket id> fix request\", saying to fix, push to the same dev/ branch, and reply with a one-line summary. This is a single round: do not re-review after the fix and do not send a second fix request. If nothing needs fixing, send nothing to the Developer. Finally send the Alerts EM one short status message (orca orchestration send --to bot:Alerts\\ EM --type question is not needed; use --type handoff, subject \"Review of PR #<n> done (<ticket id>)\") saying what you found and whether you asked the Developer for fixes."
+}
