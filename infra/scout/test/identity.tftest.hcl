@@ -12,6 +12,32 @@ override_resource {
   }
 }
 
+# The rest of the root (ENG-31) plans too; these give the mocked network and
+# address values that pass the provider's format checks.
+override_resource {
+  target          = google_compute_address.ilb
+  override_during = plan
+  values = {
+    address = "10.61.0.10"
+  }
+}
+
+override_resource {
+  target          = google_compute_network.this
+  override_during = plan
+  values = {
+    id        = "projects/spaces-poc-513618/global/networks/scout-vpc"
+    self_link = "https://www.googleapis.com/compute/v1/projects/spaces-poc-513618/global/networks/scout-vpc"
+  }
+}
+
+override_data {
+  target = data.google_compute_network.client
+  values = {
+    self_link = "https://www.googleapis.com/compute/v1/projects/spaces-poc-513618/global/networks/orca-poc-vpc"
+  }
+}
+
 run "scout_has_log_writer_and_one_secret_only" {
   command = plan
 

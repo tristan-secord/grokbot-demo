@@ -1,4 +1,21 @@
 # Optional: copy to terraform.tfvars (git-ignored) to override defaults.
 # Never put a secret value in this file.
-# project_id = "spaces-poc-513618"
-# region     = "us-central1"
+# project_id     = "spaces-poc-513618"
+# region         = "us-central1"
+# zones          = ["us-central1-a", "us-central1-b", "us-central1-c", "us-central1-f"]
+# subnet_cidr    = "10.61.0.0/24"
+# machine_type   = "e2-medium"
+# instance_count = 1
+# orca_version   = "1.4.299"
+# orca_sha256    = "76dd881e536d2d4ea5355f6ed7299538424cd43b6ce6bd13c7386117ea0eb53d"
+# orca_port      = 16768
+# allow_iap_ssh  = false  # true only while pairing or running the README checks
+#
+# Who may reach Scout. A new dev or Org VM: add its subnet CIDR to
+# client_source_ranges and, if it is in a VPC not listed yet, add that VPC to
+# client_vpcs (peering, plus an egress rule in that VPC's firewall policy).
+# client_source_ranges = ["10.60.0.0/24"]
+# client_vpcs = [
+#   { network = "orca-poc-vpc", firewall_policy = "orca-poc-fw-policy" },
+#   { network = "org-vpc",      firewall_policy = "org-fw-policy", egress_rule_priority = 1300 },
+# ]
