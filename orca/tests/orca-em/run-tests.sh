@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Offline tests for next-ticket.sh, handoff-brief.sh and (as root) remote-install.sh's file step.
-# No Linear, GitHub or Orca calls: a fake `orca` answers from test/fixtures, a fake `gh` from $FAKE_MERGED.
-#   bash grokbot/orca/alerts-em/test/run-tests.sh          # script tests
-#   sudo bash grokbot/orca/alerts-em/test/run-tests.sh     # also the installer against a fake bot folder
+# Offline tests for the Orca EM's next-ticket.sh, handoff-brief.sh and ticket-dispatch skill.
+# No Linear, GitHub or Orca calls: a fake `orca` answers from fixtures/, a fake `gh` from $FAKE_MERGED.
+#   bash orca/tests/orca-em/run-tests.sh
+# File install is tested by test/orca.test.ts (orca/scripts/apply.mjs).
 set -uo pipefail
-t="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$t/.."
+t="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$t/../../bots/orca-em"; skills="$t/../../skills"
+# Test the scripts' defaults: copy bin/ without the live next-ticket.conf, which would override the env.
+root="$(mktemp -d)"; cp -p "$t/../../bots/orca-em/bin/next-ticket.sh" "$t/../../bots/orca-em/bin/handoff-brief.sh" "$root/" && mkdir "$root/bin" && mv "$root"/*.sh "$root/bin/"
 export ORCA_CLI="$t/fake-orca.sh" FAKE_FIXTURES="$t/fixtures"
 bin="$(mktemp -d)"; cp "$t/fake-gh.sh" "$bin/gh"; export PATH="$bin:$PATH"
 fail=0; ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; fail=1; }
@@ -61,32 +63,15 @@ rm -rf "$st"; st="$(mktemp -d)"; export ALERTS_EM_STATE_DIR="$st"
 # --- handoff brief
 brief="$(bash "$root/bin/handoff-brief.sh" ENG-36)"; rc=$?
 [[ $rc == 0 && "$brief" == *"dev/eng-36"* && "$brief" == *"ticket-work"* && "$brief" == *"Never change the Linear ticket"* && "$brief" == *"Never merge"* ]] && ok "handoff-brief writes the Developer handoff" || bad "brief rc=$rc"
+[[ "$brief" == *"Questions: send all open questions about this ticket to me in one message"* && "$brief" == *"--to \"bot:Orca EM\" --type question --subject 'ENG-36 questions'"* ]] && ok "handoff-brief tells the Developer to send questions to the EM" || bad "brief routing line missing"
+[[ "$brief" != *"ask your owner"* ]] && ok "handoff-brief does not tell the Developer to ask the owner" || bad "brief still says ask your owner"
 
 out="$(ORCA_CLI=/bin/false nt 2>&1)"; rc=$?
 [[ $rc == 2 ]] && ok "Linear failure exits 2 (automation skips)" || bad "error path rc=$rc"
 
 # --- skills mention the exact handoff flags
-grep -q -- "--to bot:developer --chat new --type handoff" "$root/skills/ticket-dispatch/SKILL.md" && ok "ticket-dispatch uses the handoff command" || bad "handoff command missing"
-! grep -q "worker-start --item\|worker-start --worktree" "$root/skills/ticket-dispatch/SKILL.md" && ok "ticket-dispatch no longer starts workers" || bad "worker-start left in ticket-dispatch"
+grep -q -- "--to bot:developer --chat new --type handoff" "$skills/ticket-dispatch/SKILL.md" && ok "ticket-dispatch uses the handoff command" || bad "handoff command missing"
+! grep -q "worker-start --item\|worker-start --worktree" "$skills/ticket-dispatch/SKILL.md" && ok "ticket-dispatch no longer starts workers" || bad "worker-start left in ticket-dispatch"
 
-if [[ $EUID == 0 ]]; then
-  fake="$(mktemp -d)"; mkdir -p "$fake/bots/x1"
-  echo '{"name":"Alerts EM"}' >"$fake/bots/x1/bot.json"; echo "seed soul" >"$fake/bots/x1/SOUL.md"
-  owner="${TEST_OWNER:-$(id -un)}"
-  mkdir -p "$fake/bots/x1/.state" "$fake/bots/x1/bin"; touch "$fake/bots/x1/.state/dispatched-ENG-9"; echo keep >"$fake/bots/x1/MEMORY.md"; touch "$fake/bots/x1/bin/ticket-brief.sh"
-  for pass in 1 2; do
-    out="$(BOTS_ROOTS="$fake/bots" OWNER="$owner" SKIP_DEVELOPER_CHECK=1 SKIP_LINEAR=1 SKIP_AUTOMATION=1 bash "$root/remote-install.sh" "$root" 2>&1)"; rc=$?
-    [[ $rc == 0 ]] && ok "installer pass $pass exits 0" || { bad "installer pass $pass rc=$rc"; echo "$out"; }
-  done
-  h="$fake/bots/x1"
-  [[ -f "$h/skills/ticket-dispatch/SKILL.md" && -f "$h/skills/project-lead/SKILL.md" && -f "$h/skills/ticket-breakdown/SKILL.md" && -x "$h/bin/next-ticket.sh" && -x "$h/bin/handoff-brief.sh" && -f "$h/.claude/settings.json" ]] && ok "installer copied skills, scripts, settings" || bad "installer files"
-  [[ ! -e "$h/bin/ticket-brief.sh" ]] && ok "installer removes the old ticket-brief.sh" || bad "old brief left"
-  grep -q 'ALERTS_PROJECTS=Position' "$h/bin/next-ticket.conf" && grep -q 'Orca' "$h/bin/next-ticket.conf" && grep -q 'MAX_IN_FLIGHT=3' "$h/bin/next-ticket.conf" && ok "first install writes default conf (Position Alerts,Orca Demo; cap 3)" || { bad "conf"; cat "$h/bin/next-ticket.conf"; }
-  cmp -s "$h/SOUL.md" "$root/SOUL.md" && [[ "$(cat "$h/SOUL.md.orig")" == "seed soul" ]] && ok "SOUL.md replaced, original kept once" || bad "soul"
-  [[ -e "$h/.state/dispatched-ENG-9" && "$(cat "$h/MEMORY.md")" == keep ]] && ok "claims and MEMORY.md untouched" || bad "state/memory"
-  out="$(BOTS_ROOTS="$fake/bots" BOT_NAME=Nope OWNER="$owner" SKIP_DEVELOPER_CHECK=1 SKIP_LINEAR=1 SKIP_AUTOMATION=1 bash "$root/remote-install.sh" "$root" 2>&1)"; rc=$?
-  [[ $rc == 1 && "$out" == *"Create it in the Orca app first"* ]] && ok "installer refuses when the bot does not exist" || bad "missing bot rc=$rc"
-  rm -rf "$fake"
-fi
-rm -rf "$bin" "$st"
+rm -rf "$bin" "$st" "$root"
 exit $fail

@@ -10,15 +10,15 @@ It follows the `infra/orca-poc` pattern (merged PR #36): its own root module wit
 | --- | --- |
 | `versions.tf` | Terraform >= 1.5, `google ~> 6.0`, partial `gcs` backend, `default_labels = { purpose = "scout" }`. |
 | `variables.tf` | Inputs; see "Variables". |
-| `apis.tf` | Project services (`disable_on_destroy = false`). |
+| `apis.tf` | Project services for the network and VM (`disable_on_destroy = false`). |
 | `network.tf` | `scout-vpc`, `scout-subnet`, Cloud Router and NAT, private DNS zone for Private Google Access. |
 | `firewall.tf` | `scout-fw-policy`: ingress from client ranges and health checkers (IAP SSH only when `allow_iap_ssh`); FQDN egress allowlist; deny-all. |
 | `peering.tf` | Peering with each VPC in `client_vpcs`, and the egress rule added to each client VPC's firewall policy. |
-| `iam.tf` | Service account `scout-vm` with log and metric writer. |
-| `secrets.tf` | Secret Manager container `scout-anthropic-api-key` and its per-secret `secretAccessor`. |
+| `identity.tf` | From ENG-32: the IAM, Logging and Secret Manager APIs, the `scout-vm` service account, its log-writer role, the `scout-anthropic-api-key` secret and its per-secret accessor binding, outputs. |
 | `compute.tf` | Internal address, Spot instance template, regional managed instance group, health check, internal passthrough load balancer. |
-| `outputs.tf` | Load-balancer address, port, group name, service account, secret IDs, client ranges. |
+| `outputs.tf` | Load-balancer address, port, group name, client ranges (service account and secret ID outputs are in `identity.tf`). |
 | `test/scout.tftest.hcl` | Offline plan tests with a mocked provider. |
+| `test/identity.tftest.hcl` | From ENG-32: offline checks of the service account and secret bindings. |
 | `backend.hcl.example`, `terraform.tfvars.example` | Templates for the git-ignored `backend.hcl` and `terraform.tfvars`. |
 | `../../images/scout/startup.sh` | Startup script: installs nftables, Node.js, Claude Code and Orca (all pinned), the helpers and `orca.service`. |
 | `../../images/scout/orca.service` | systemd unit: `orca-ide serve` as user `orca`, after the metadata block and the secret loader. |
@@ -37,7 +37,7 @@ All in `spaces-poc-513618`, region `us-central1`. Every resource that supports l
 | Cloud Router, Cloud NAT | `scout-router`, `scout-nat` | Outbound for `scout-subnet` only. The firewall policy decides where it may go. |
 | Private DNS zone | `scout-googleapis` | `*.googleapis.com` to `private.googleapis.com` (199.36.153.8/30), visible in `scout-vpc` only. |
 | Firewall policy | `scout-fw-policy` + association | Rules in "Firewall rules". |
-| Service account | `scout-vm` | `roles/logging.logWriter`, `roles/monitoring.metricWriter` (the same project roles as `orca-poc-vm`); `secretAccessor` on `scout-anthropic-api-key` only. |
+| Service account | `scout-vm` | Defined in `identity.tf` (ENG-32). `roles/logging.logWriter` on the project; `secretAccessor` on `scout-anthropic-api-key` only. No other role. |
 | Secret | `scout-anthropic-api-key` | Container only. No version or value in code or state. |
 | Internal address | `scout-ilb` | Reserved in `scout-subnet`. The one address clients dial. |
 | Instance template | `scout-*` | `e2-medium`, Debian 12, 20 GB pd-balanced, **Spot** (`instance_termination_action = DELETE`), Shielded VM, no external IP, OS Login, project SSH keys blocked, serial port off. |
@@ -102,7 +102,7 @@ Not allowed, compared with orca-poc: `api.github.com`, `codeload.github.com`, Li
 
 - The install hosts (GitHub release assets, npm, Node.js, Debian) are needed on every boot, because a preempted VM comes back with a fresh disk and reinstalls. They stay reachable at runtime, so a prompt-injected agent could fetch from them. Scout holds no credential for any of them. Removing them needs a pre-built image (follow-up, not in this ticket).
 - As in orca-poc: FQDN rules match the IPs each name resolves to, so other names on the same shared front ends (GitHub's and Fastly's CDNs) are reachable too; it is not SNI or L7 filtering. No wildcards.
-- `*.googleapis.com` is reachable as a whole through the VIP; the service account's IAM (logs, metrics, one secret) is the control there.
+- `*.googleapis.com` is reachable as a whole through the VIP; the service account's IAM (logs, one secret) is the control there.
 - Claude Code's own client-side `WebFetch` tool fetches from the VM and is blocked by this allowlist. The Researcher bot must use the hosted server tools (`web_search`, `web_fetch`) on `api.anthropic.com`; configuring the bot is not part of this ticket.
 
 ## Metadata server
@@ -121,14 +121,14 @@ terraform -chdir=infra/scout test -test-directory=test   # Terraform 1.11+
 shellcheck images/scout/*.sh
 ```
 
-## Plan and apply (Tristan, with credentials)
+## Plan and apply (owner, with credentials)
 
 Prerequisites as in `infra/orca-poc/README.md` (Terraform 1.5+, `gcloud auth application-default login`, the state bucket). `orca-poc-vpc` and `orca-poc-fw-policy` must exist (apply `infra/orca-poc` first), and priority 1300 must be free in `orca-poc-fw-policy`.
 
 ```bash
 cp infra/scout/backend.hcl.example infra/scout/backend.hcl   # git-ignored
 terraform -chdir=infra/scout init -backend-config=backend.hcl
-terraform -chdir=infra/scout plan -out=tfplan                 # only creates; no google_secret_manager_secret_version
+terraform -chdir=infra/scout plan -out=tfplan                 # only creates (ENG-32 identity resources already applied stay unchanged); no google_secret_manager_secret_version
 terraform -chdir=infra/scout apply tfplan
 terraform -chdir=infra/scout plan                             # expect: No changes.
 ```
@@ -139,6 +139,8 @@ Add the key (the org's ZDR-covered Anthropic key, as for orca-poc), then replace
 read -rs -p "Anthropic API key (ZDR): " V && printf '%s' "$V" | gcloud secrets versions add scout-anthropic-api-key --project spaces-poc-513618 --data-file=-; unset V; echo
 gcloud compute instance-groups managed rolling-action replace scout-mig --project spaces-poc-513618 --region us-central1
 ```
+
+Terraform creates the empty secret only, so the key never reaches git, a tfvars file, shell history or Terraform state. To rotate, add a new version the same way and disable the old one (`gcloud secrets versions disable <n> --secret scout-anthropic-api-key --project spaces-poc-513618`), then replace the VM as above. Terraform does not track versions, so a later `plan` still shows no changes.
 
 ## Verify
 

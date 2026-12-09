@@ -53,7 +53,7 @@ resource "google_compute_instance_template" "this" {
   }
 
   service_account {
-    email  = google_service_account.vm.email
+    email  = google_service_account.scout.email
     scopes = ["cloud-platform"]
   }
 
@@ -68,9 +68,8 @@ resource "google_compute_instance_template" "this" {
     scout-block-metadata-script = file("${local.images_dir}/scout-block-metadata.sh")
     scout-pair-script           = file("${local.images_dir}/scout-pair.sh")
     scout-systemd-unit          = file("${local.images_dir}/orca.service")
-    scout-secret-ids = join("", [
-      for s in values(local.secrets) : "${join(",", s.env)}=${s.id}\n"
-    ])
+    # ENV=secret-id lines read by scout-load-secrets. Scout holds this one secret only.
+    scout-secret-ids = "ANTHROPIC_API_KEY=${google_secret_manager_secret.anthropic_api_key.secret_id}\n"
 
     scout-orca-version        = var.orca_version
     scout-orca-sha256         = var.orca_sha256
@@ -155,8 +154,8 @@ resource "google_compute_region_instance_group_manager" "this" {
     google_compute_network_firewall_policy_rule.allow_fqdn_os_packages_egress,
     google_compute_network_firewall_policy_rule.allow_health_check_ingress,
     google_dns_record_set.googleapis_cname,
-    google_secret_manager_secret_iam_member.vm_accessor,
-    google_project_iam_member.vm,
+    google_secret_manager_secret_iam_member.scout_anthropic_api_key_accessor,
+    google_project_iam_member.scout_log_writer,
   ]
 }
 

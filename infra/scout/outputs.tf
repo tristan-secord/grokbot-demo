@@ -16,14 +16,8 @@ output "orca_port" {
   value = var.orca_port
 }
 
-output "service_account" {
-  value = google_service_account.vm.email
-}
-
-output "secret_ids" {
-  description = "Secret Manager containers. Values are added by hand; see README.md."
-  value       = { for k, s in google_secret_manager_secret.this : k => s.secret_id }
-}
+# The service account and secret outputs (scout_service_account,
+# scout_anthropic_api_key_secret_id) are in identity.tf.
 
 output "client_source_ranges" {
   description = "Ranges allowed to reach the Orca port."

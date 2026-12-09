@@ -1,14 +1,12 @@
 locals {
+  # iam, logging and secretmanager are enabled in identity.tf (ENG-32).
   services = [
     "compute.googleapis.com",
     "dns.googleapis.com",
-    "iam.googleapis.com",
     "iap.googleapis.com",
-    "logging.googleapis.com",
     "monitoring.googleapis.com",
     # Cloud NGFW Standard: FQDN objects in the firewall policy rules need this API.
     "networksecurity.googleapis.com",
-    "secretmanager.googleapis.com",
   ]
 }
 

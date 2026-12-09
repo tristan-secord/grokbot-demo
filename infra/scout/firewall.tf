@@ -64,7 +64,7 @@ resource "google_compute_network_firewall_policy_rule" "allow_clients_ingress" {
   action          = "allow"
   enable_logging  = true
 
-  target_service_accounts = [google_service_account.vm.email]
+  target_service_accounts = [google_service_account.scout.email]
 
   match {
     src_ip_ranges = var.client_source_ranges
@@ -86,7 +86,7 @@ resource "google_compute_network_firewall_policy_rule" "allow_health_check_ingre
   action          = "allow"
   enable_logging  = true
 
-  target_service_accounts = [google_service_account.vm.email]
+  target_service_accounts = [google_service_account.scout.email]
 
   match {
     src_ip_ranges = local.health_check_ranges
@@ -110,7 +110,7 @@ resource "google_compute_network_firewall_policy_rule" "allow_iap_ssh_ingress" {
   action          = "allow"
   enable_logging  = true
 
-  target_service_accounts = [google_service_account.vm.email]
+  target_service_accounts = [google_service_account.scout.email]
 
   match {
     src_ip_ranges = [local.iap_range]
@@ -154,7 +154,7 @@ resource "google_compute_network_firewall_policy_rule" "allow_google_apis_egress
   action          = "allow"
   enable_logging  = true
 
-  target_service_accounts = [google_service_account.vm.email]
+  target_service_accounts = [google_service_account.scout.email]
 
   match {
     dest_ip_ranges = [local.private_googleapis_cidr]
@@ -176,7 +176,7 @@ resource "google_compute_network_firewall_policy_rule" "allow_fqdn_https_egress"
   action          = "allow"
   enable_logging  = true
 
-  target_service_accounts = [google_service_account.vm.email]
+  target_service_accounts = [google_service_account.scout.email]
 
   match {
     dest_fqdns = local.egress_fqdns_https
@@ -198,7 +198,7 @@ resource "google_compute_network_firewall_policy_rule" "allow_fqdn_os_packages_e
   action          = "allow"
   enable_logging  = true
 
-  target_service_accounts = [google_service_account.vm.email]
+  target_service_accounts = [google_service_account.scout.email]
 
   match {
     dest_fqdns = local.egress_fqdns_os_packages

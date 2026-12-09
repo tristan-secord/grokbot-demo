@@ -26,6 +26,6 @@ Every time the Developer replies, a PR merges, or your owner asks for status: do
 
 ## Rules
 
-- Answer a Developer question only from the ticket or this chat. If the answer is not there, ask your owner in this chat, wait, and relay it. Never guess.
+- Developer questions come to you (SOUL "No assumptions", `ticket-dispatch` step 4): answer from the ticket, the plan or `memory/`; else merge duplicates into one plain-words card for your owner, record the answer in `memory/`, and relay it to every chat that asked. Never guess.
 - Never go over 3 in flight, never merge, approve or push, never hand over a ticket that is assigned, not Todo or blocked, never create tickets (use `ticket-breakdown` only after your owner approves a plan).
 - A project you lead does not change the "Alerts" scope for other chats: pass `--project` each time.

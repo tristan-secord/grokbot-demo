@@ -7,7 +7,7 @@
 mock_provider "google" {}
 
 override_resource {
-  target          = google_service_account.vm
+  target          = google_service_account.scout
   override_during = plan
   values = {
     email  = "scout-vm@spaces-poc-513618.iam.gserviceaccount.com"
@@ -138,13 +138,13 @@ run "only_the_anthropic_secret" {
   command = plan
 
   assert {
-    condition     = [for s in google_secret_manager_secret.this : s.secret_id] == ["scout-anthropic-api-key"]
+    condition     = google_secret_manager_secret.anthropic_api_key.secret_id == "scout-anthropic-api-key" && strcontains(google_compute_instance_template.this.metadata["scout-secret-ids"], "ANTHROPIC_API_KEY=scout-anthropic-api-key") && length(split("\n", trimspace(google_compute_instance_template.this.metadata["scout-secret-ids"]))) == 1
     error_message = "Scout holds only scout-anthropic-api-key."
   }
 
   assert {
-    condition     = toset([for b in google_project_iam_member.vm : b.role]) == toset(["roles/logging.logWriter", "roles/monitoring.metricWriter"])
-    error_message = "The VM service account gets the same project roles as orca-poc-vm and nothing else."
+    condition     = google_compute_instance_template.this.service_account[0].email == google_service_account.scout.email
+    error_message = "The VM runs as the scout-vm service account from identity.tf."
   }
 }
 

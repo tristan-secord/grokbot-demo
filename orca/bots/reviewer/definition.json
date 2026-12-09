@@ -2,5 +2,5 @@
   "name": "Reviewer",
   "serverFolder": "reviewer",
   "agent": "claude",
-  "skills": ["pr-review-checklist"]
+  "skills": ["review-assumptions", "review-boundaries", "review-loop", "review-money-math", "review-sweep", "review-tests"]
 }

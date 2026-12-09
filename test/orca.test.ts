@@ -111,6 +111,76 @@ else console.log(JSON.stringify({ ok: true, result: {} }));
   return { profile, run, calls };
 }
 
+// ENG-44 routing (questions go Developer or Reviewer -> Orca EM -> owner) must survive in the files apply.mjs installs.
+describe("question routing (ENG-44)", () => {
+  const read = (rel: string) => readFileSync(path.join(orcaDir, rel), "utf8");
+  const emName = definitions.get("orca-em")!.name;
+  const ask = `--to "bot:${emName}" --type question`;
+
+  it("sends Developer and Reviewer questions to the EM, not the owner", () => {
+    expect(read("bots/developer/SOUL.md")).toContain(ask);
+    expect(read("bots/developer/SOUL.md")).toContain("Never ask your owner first.");
+    expect(read("skills/ticket-questions/SKILL.md")).toContain("Never ask the owner first.");
+    expect(read("bots/reviewer/SOUL.md")).toContain("## Questions about scope or intent");
+    expect(read("bots/reviewer/SOUL.md")).toContain(ask);
+    expect(read("bots/orca-em/bin/handoff-brief.sh")).toContain(`--to "bot:${emName}" --type question --subject '\${id} questions'`);
+  });
+
+  it("has the EM merge, remember and relay questions", () => {
+    const soul = read("bots/orca-em/SOUL.md");
+    expect(soul).toContain("Questions flow **Developer → you → owner**, once.");
+    expect(soul).toContain("**Merge duplicates.**");
+    expect(soul).toContain("**Remember and relay.**");
+    expect(read("skills/ticket-dispatch/SKILL.md")).toContain("This is the normal route: Developers ask you, not the owner.");
+  });
+
+  it("addresses the EM by the one name in orca-em/definition.json", () => {
+    const files = [...botDirs.flatMap((d) => listFiles(path.join("bots", d))), ...listFiles("skills")];
+    let seen = 0;
+    for (const rel of files) {
+      for (const m of read(rel).matchAll(/bot:([A-Za-z]+ EM)/g)) {
+        expect(m[1], rel).toBe(emName);
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+});
+
+function listFiles(rel: string): string[] {
+  const full = path.join(orcaDir, rel);
+  return readdirSync(full, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? listFiles(path.join(rel, e.name)) : [path.join(rel, e.name)],
+  );
+}
+
+describe("bot test suites (orca/tests)", () => {
+  for (const bot of readdirSync(path.join(orcaDir, "tests")).sort()) {
+    it(`${bot}: run-tests.sh passes`, () => {
+      const out = execFileSync("bash", [path.join(orcaDir, "tests", bot, "run-tests.sh")], { encoding: "utf8" });
+      expect(out).not.toContain("FAIL");
+    }, 60_000);
+  }
+});
+
+describe("orca/scripts/server-setup.sh", () => {
+  const script = path.join(orcaDir, "scripts", "server-setup.sh");
+  const owner = execFileSync("id", ["-un"], { encoding: "utf8" }).trim();
+
+  it("writes the Reviewer sweep start date once and leaves it on a second run", () => {
+    const profile = mkdtempSync(path.join(tmpdir(), "orca-setup-"));
+    const home = path.join(profile, "bots", "rev1");
+    mkdirSync(home, { recursive: true });
+    writeFileSync(path.join(home, "bot.json"), JSON.stringify({ name: "Reviewer" }));
+    const env = { ...process.env, OWNER: owner, ORCA_PROFILE_DIR: profile, SKIP_REPO: "1", SKIP_LINEAR: "1" };
+    execFileSync("bash", [script], { encoding: "utf8", env: { ...env, REVIEW_SINCE: "2026-12-09T00:00:00Z" } });
+    const conf = path.join(home, "bin", "pending-prs.conf");
+    expect(readFileSync(conf, "utf8")).toBe("REVIEW_SINCE=2026-12-09T00:00:00Z\n");
+    execFileSync("bash", [script], { encoding: "utf8", env });
+    expect(readFileSync(conf, "utf8")).toBe("REVIEW_SINCE=2026-12-09T00:00:00Z\n");
+  });
+});
+
 describe("orca/scripts/apply.mjs", () => {
   it("on an empty server lists the bots to create and changes nothing", () => {
     const server = fakeServer({ bots: [], automations: [] });
@@ -215,9 +285,15 @@ describe("orca/scripts/apply.mjs", () => {
     writeFileSync(path.join(server.profile, "bots", "reviewer", "bot.json"), JSON.stringify({ id: "id-rev" }));
     expect(server.run().code).toBe(0);
     const changes = server.calls().filter((c) => c[1] === "create" || c[1] === "edit");
-    expect(changes).toHaveLength(1);
-    expect(changes[0]!.slice(0, 3)).toEqual(["automations", "edit", "auto-1"]);
-    expect(changes[0]).toContain("github.pr_opened in=tristan-secord/grokbot-demo from=me");
+    const edits = changes.filter((c) => c[1] === "edit");
+    expect(edits).toHaveLength(1);
+    expect(edits[0]!.slice(0, 3)).toEqual(["automations", "edit", "auto-1"]);
+    expect(edits[0]).toContain("github.pr_opened in=tristan-secord/grokbot-demo from=me");
+    // The other Reviewer automation (the sweep) is new on this server, so it is created, disabled.
+    const creates = changes.filter((c) => c[1] === "create");
+    expect(creates).toHaveLength(1);
+    expect(creates[0]).toContain("Review new PRs (sweep)");
+    expect(creates[0]).toContain("--disabled");
   });
 
   it("stops on an untested Orca version", () => {
