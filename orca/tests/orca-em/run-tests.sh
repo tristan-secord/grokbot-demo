@@ -65,6 +65,7 @@ brief="$(bash "$root/bin/handoff-brief.sh" ENG-36)"; rc=$?
 [[ $rc == 0 && "$brief" == *"dev/eng-36"* && "$brief" == *"ticket-work"* && "$brief" == *"Never change the Linear ticket"* && "$brief" == *"Never merge"* ]] && ok "handoff-brief writes the Developer handoff" || bad "brief rc=$rc"
 [[ "$brief" == *"Questions: send all open questions about this ticket to me in one message"* && "$brief" == *"--to \"bot:Orca EM\" --type question --subject 'ENG-36 questions'"* ]] && ok "handoff-brief tells the Developer to send questions to the EM" || bad "brief routing line missing"
 [[ "$brief" != *"ask your owner"* ]] && ok "handoff-brief does not tell the Developer to ask the owner" || bad "brief still says ask your owner"
+[[ "$brief" == *"This chat is the ticket's room until its pull request is merged or closed"* && "$brief" == *"come to this chat (its existing chat id), never to a new chat"* ]] && ok "handoff-brief says the chat stays open and follow-ups use its existing chat id" || bad "brief existing-chat rule missing"
 
 out="$(ORCA_CLI=/bin/false nt 2>&1)"; rc=$?
 [[ $rc == 2 ]] && ok "Linear failure exits 2 (automation skips)" || bad "error path rc=$rc"
@@ -72,6 +73,8 @@ out="$(ORCA_CLI=/bin/false nt 2>&1)"; rc=$?
 # --- skills mention the exact handoff flags
 grep -q -- "--to bot:developer --chat new --type handoff" "$skills/ticket-dispatch/SKILL.md" && ok "ticket-dispatch uses the handoff command" || bad "handoff command missing"
 ! grep -q "worker-start --item\|worker-start --worktree" "$skills/ticket-dispatch/SKILL.md" && ok "ticket-dispatch no longer starts workers" || bad "worker-start left in ticket-dispatch"
+grep -q "existing Developer chat (id from \`orca bot chats --bot developer\`) with \`--chat <id>\`, never \`--chat new\`" "$skills/ticket-dispatch/SKILL.md" && grep -q "never \`--chat new\`" "$t/../../bots/orca-em/SOUL.md" && ok "EM skill and SOUL send ticket follow-ups to the existing chat id" || bad "existing chat id rule missing in EM"
+grep -q "tidying never closes a chat" "$skills/ticket-dispatch/SKILL.md" && ok "tidy step does not close chats" || bad "tidy chat rule missing"
 
 rm -rf "$bin" "$st" "$root"
 exit $fail
