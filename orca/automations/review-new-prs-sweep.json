@@ -1,0 +1,16 @@
+{
+  "name": "Review new PRs (sweep)",
+  "bot": "reviewer",
+  "enabled": false,
+  "trigger": "*/15 * * * *",
+  "on": [],
+  "precheck": {
+    "command": "bash {{botDir}}/bin/pending-prs.sh",
+    "timeoutSeconds": 90
+  },
+  "runsIn": "new",
+  "resultsTo": "chat",
+  "timezone": "UTC",
+  "missedRunGraceMinutes": 720,
+  "prompt": "Run the review sweep. Follow your review-sweep skill: run `bash bin/pending-prs.sh --claim` from your home folder, review the one pull request it prints with review-loop, and stop. If it prints nothing, reply \"Nothing to review.\" Never merge, approve or push."
+}

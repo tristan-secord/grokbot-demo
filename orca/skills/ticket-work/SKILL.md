@@ -14,10 +14,10 @@ From the handoff, take: the **ticket id** (`ENG-n`, also the start of the chat t
 ## 1. Accept (wakes the EM once; it stays quiet)
 
 ```bash
-orca orchestration reply --id <msg> --body 'Accepted <ID>. Branch dev/<id lower-case>. I am working in this chat; questions to the owner will be raised here.'
+orca orchestration reply --id <msg> --body 'Accepted <ID>. Branch dev/<id lower-case>. I am working in this chat; any questions will come to you in one message.'
 ```
 
-An acceptance is a reply too: it keeps the EM from being told "no answer" when you end a turn to wait for the worker or for your owner. The result comes later as a second reply to the same `<msg>`.
+An acceptance is a reply too: it keeps the EM from being told "no answer" when you end a turn to wait for the worker or for an answer. The result comes later as a second reply to the same `<msg>`.
 
 Then optionally make an item for the ticket so it shows under **In progress** (skip it if refused): `orca bot item add --title '<ID>: <title>' --done-means 'A pull request into main is open for <ID> and the EM has its URL.' --link '<ticket url>'`, then `orca bot item comment <n> --text 'Handoff message id: <msg>'` so a later turn can still find the id to reply to.
 
