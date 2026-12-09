@@ -1,0 +1,16 @@
+{
+  "name": "Linear: new or moved Orca Demo ticket",
+  "bot": "orca-em",
+  "enabled": true,
+  "trigger": null,
+  "on": [
+    "linear.issue_created in=ENG project=\"Orca Demo\"",
+    "linear.issue_moved in=ENG project=\"Orca Demo\""
+  ],
+  "precheck": null,
+  "runsIn": "new",
+  "resultsTo": "none",
+  "timezone": "UTC",
+  "missedRunGraceMinutes": 720,
+  "prompt": "A Linear ticket in the Orca Demo project was created or moved. You lead Orca Demo: follow the project-lead skill. Tidy up first (bin/next-ticket.sh --tidy), then run bin/next-ticket.sh --claim --all --project \"Orca Demo\" and hand over each ticket it prints to the Developer, up to the cap of 3. If it prints nothing, do nothing and make your final message only NO_REPLY. Never hand over a ticket that is assigned, not Todo or blocked."
+}

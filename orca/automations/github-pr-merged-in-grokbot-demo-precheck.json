@@ -1,0 +1,18 @@
+{
+  "name": "GitHub: PR merged in grokbot-demo (precheck)",
+  "bot": "orca-em",
+  "enabled": true,
+  "trigger": null,
+  "on": [
+    "github.pr_merged in=tristan-secord/grokbot-demo"
+  ],
+  "precheck": {
+    "command": "cd {{botDir}} && bash bin/next-ticket.sh --project \"Orca Demo\"",
+    "timeoutSeconds": 60
+  },
+  "runsIn": "new",
+  "resultsTo": "none",
+  "timezone": "UTC",
+  "missedRunGraceMinutes": 720,
+  "prompt": "A pull request was merged in tristan-secord/grokbot-demo and the precheck found something to do. Follow ticket-dispatch step 6: run bin/next-ticket.sh --tidy, and for each ticket whose dev/<id> PR is merged set it Done, comment the merge, release the claim and close its item. Then, as lead of Orca Demo, run bin/next-ticket.sh --claim --all --project \"Orca Demo\" and hand over whatever is now ready, up to the cap of 3. Nothing to do: final message only NO_REPLY."
+}

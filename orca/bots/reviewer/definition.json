@@ -1,0 +1,6 @@
+{
+  "name": "Reviewer",
+  "serverFolder": "reviewer",
+  "agent": "claude",
+  "skills": ["pr-review-checklist"]
+}

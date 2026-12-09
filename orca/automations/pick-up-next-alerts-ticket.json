@@ -1,0 +1,16 @@
+{
+  "name": "Pick up next Alerts ticket",
+  "bot": "orca-em",
+  "enabled": false,
+  "trigger": "*/30 * * * *",
+  "on": [],
+  "precheck": {
+    "command": "bash {{botDir}}/bin/next-ticket.sh",
+    "timeoutSeconds": 120
+  },
+  "runsIn": "new",
+  "resultsTo": "chat",
+  "timezone": "UTC",
+  "missedRunGraceMinutes": 720,
+  "prompt": "Pick up the next Alerts ticket. Follow your ticket-dispatch skill: tidy up merged work first (`bash bin/next-ticket.sh --tidy`), then run `bash bin/next-ticket.sh --claim` from your home folder and hand the one ticket it prints to the Developer bot. If there is nothing to hand over, reply \"No Alerts ticket is ready.\" (or just report what you tidied). One ticket per run. Never merge, approve or push."
+}

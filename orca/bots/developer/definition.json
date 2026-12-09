@@ -1,0 +1,6 @@
+{
+  "name": "Developer",
+  "serverFolder": "developer",
+  "agent": "claude",
+  "skills": ["ticket-questions", "ticket-work"]
+}
