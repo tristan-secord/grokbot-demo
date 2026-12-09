@@ -4,4 +4,4 @@ This file exists only to test the Alerts EM, Developer and Reviewer bot flow. It
 
 - **Alerts EM**: owns the alerts service, plans projects, writes the Linear tickets and delegates the work; it does not write code.
 - **Developer**: implements one ticket on its own branch and opens a pull request into `main`; it asks the EM instead of guessing and never merges.
-- **Reviewer**: reviews each pull request once against the review checklists, labels a verdict, and never merges.
+- **Reviewer**: reviews each pull request once against the review checklists, leaves a comment review, and never merges.
