@@ -19,7 +19,7 @@ orca orchestration reply --id <msg> --body 'Accepted <ID>. Branch dev/<id lower-
 
 An acceptance is a reply too: it keeps the EM from being told "no answer" when you end a turn to wait for the worker or for an answer. The result comes later as a second reply to the same `<msg>`.
 
-Then optionally make an item for the ticket so it shows under **In progress** (skip it if refused): `orca bot item add --title '<ID>: <title>' --done-means 'A pull request into main is open for <ID> and the EM has its URL.' --link '<ticket url>'`, then `orca bot item comment <n> --text 'Handoff message id: <msg>'` so a later turn can still find the id to reply to.
+Then optionally make an item for the ticket so it shows under **In progress** (skip it if refused): `orca bot item add --title '<ID>: <title>' --done-means 'The pull request for <ID> is merged or closed.' --link '<ticket url>'`, then `orca bot item comment <n> --text 'Handoff message id: <msg>'` so a later turn can still find the id to reply to.
 
 ## 2. Check the ticket is workable
 
@@ -56,12 +56,12 @@ If it stops at a permission prompt, that prompt is for your owner (it shows unde
   ```bash
   orca orchestration reply --id <msg> --body 'PR for <ID>: <PR URL> (branch dev/<id>, into main). Tests: <one line>. Checks: <passing/pending/failing>. Open questions: <None. | summary>.'
   ```
-  Save it on the item if you made one (`orca bot item comment <n> --text '...'`), say it in one line here, and finish.
+  Save it on the item if you made one (`orca bot item comment <n> --text '...'`, then `orca bot item set <n> --status waiting --note 'PR open; waits for merge'`), say it in one line here, and end your turn. Do not mark the item done and do not end this chat: it stays open until the PR is merged or closed.
 - **Succeeded without a PR, or failed:** reply to the EM with `Failed <ID>: <one-line reason>` and the worker's last output summary, tell your owner here what is needed, and set the item to Needs you (`orca bot item set <n> --status needs-you --note '<reason>'`). Do not start a second worker for the same ticket unless your owner says so (then `worker-start --task <taskId> --retry-of <dispatchId>`).
 
 ## 6. Follow-ups after the PR exists
 
-Review comments or a fix request (from the EM, the Reviewer or your owner) arrive in this chat. Send them to the same worker: `orca orchestration send --to dispatch:<dispatchId> --subject 'Fix request' --body '<their words>'`. When it pushes the fix to `dev/<id>`, reply to the EM again on the same `<msg>` with a one-line update (same PR URL). Never merge, and do not tell anyone the PR is approved.
+This chat stays the ticket's room until the PR is merged or closed. Never end, close or replace it, and never `orca bot item done` (with or without `--force`) while the PR is open. Review comments, fix requests and later requests (from the EM, the Reviewer or your owner) arrive in this same chat. Send them to the same worker: `orca orchestration send --to dispatch:<dispatchId> --subject 'Fix request' --body '<their words>'`. When it pushes the fix to `dev/<id>`, reply to the EM again on the same `<msg>` with a one-line update (same PR URL). Never merge, and do not tell anyone the PR is approved.
 
 ## Never
 

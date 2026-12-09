@@ -22,6 +22,8 @@ grep -q "orchestration reply --id <msg>" "$skills/ticket-work/SKILL.md" && ok "t
 grep -q "worker-start --worktree new-child --repo grokbot-demo --agent claude" "$skills/ticket-work/SKILL.md" && ok "ticket-work starts a worker in a new worktree" || bad "worker-start missing"
 grep -q "Never edit the Linear ticket" "$root/SOUL.md" && grep -q "Never run \`gh pr merge\`" "$root/SOUL.md" && grep -q "Never push to \`main\`" "$root/SOUL.md" && ok "SOUL has the hard rules" || bad "SOUL rules"
 ! grep -q "orca linear \(status\|comment\) \(set\|add\)" "$skills"/{ticket-work,ticket-questions}/SKILL.md && ok "skills never write Linear" || bad "skill writes Linear"
+grep -q "until the PR is merged or closed" "$skills/ticket-work/SKILL.md" && grep -q "never \`orca bot item done\` (with or without \`--force\`) while the PR is open" "$skills/ticket-work/SKILL.md" && grep -q "Never end, close or replace the ticket's chat while its pull request is open" "$root/SOUL.md" && ok "ticket chat stays open until the PR is merged or closed" || bad "chat-stays-open rule missing"
+! grep -q "and finish\.$" "$skills/ticket-work/SKILL.md" && ok "ticket-work does not finish the chat when the PR opens" || bad "ticket-work still finishes on PR open"
 jq -e '.permissions.deny | index("Bash(gh pr merge:*)") and index("Bash(git push:*)") and index("Bash(orca linear status:*)")' "$root/.claude/settings.json" >/dev/null && ok "claude settings deny merge, push and Linear writes" || bad "settings"
 jq -e . "$root/.claude/settings.json" >/dev/null && ok "settings.json is valid JSON" || bad "settings json"
 
