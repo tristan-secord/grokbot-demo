@@ -1,0 +1,11 @@
+# Optional: copy to terraform.tfvars (git-ignored) to override defaults.
+# Never put a secret value in this file.
+# project_id        = "spaces-poc-513618"
+# region            = "us-central1"
+# zone              = "us-central1-a"
+# machine_type      = "e2-standard-4"
+# orca_version      = "1.4.299"
+# orca_sha256       = "76dd881e536d2d4ea5355f6ed7299538424cd43b6ce6bd13c7386117ea0eb53d"
+# orca_port         = 16768
+# orca_bind_address = "127.0.0.1"
+# orca_cloud_egress = true   # false cuts the server off from Orca Cloud (login.onorca.dev, connector.orca.dev, connector.onorca.dev)

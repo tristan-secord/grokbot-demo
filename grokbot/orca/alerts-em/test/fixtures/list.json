@@ -1,0 +1,127 @@
+{
+ "ok": true,
+ "result": {
+  "issues": [
+   {
+    "identifier": "ENG-30",
+    "title": "Alerts: assigned already",
+    "state": {
+     "name": "Todo",
+     "type": "unstarted"
+    },
+    "project": {
+     "name": "Position Alerts"
+    },
+    "assignee": {
+     "name": "Tristan"
+    }
+   },
+   {
+    "identifier": "ENG-31",
+    "title": "Harness ticket in Todo",
+    "state": {
+     "name": "Todo",
+     "type": "unstarted"
+    },
+    "project": {
+     "name": "AI Agent Harness"
+    },
+    "assignee": null
+   },
+   {
+    "identifier": "ENG-32",
+    "title": "Alerts: blocked",
+    "state": {
+     "name": "Todo",
+     "type": "unstarted"
+    },
+    "project": {
+     "name": "Position Alerts"
+    },
+    "assignee": null
+   },
+   {
+    "identifier": "ENG-33",
+    "title": "Alerts: already dispatched",
+    "state": {
+     "name": "Todo",
+     "type": "unstarted"
+    },
+    "project": {
+     "name": "Position Alerts"
+    },
+    "assignee": null
+   },
+   {
+    "identifier": "ENG-35",
+    "title": "Alerts: README section",
+    "state": {
+     "name": "Todo",
+     "type": "unstarted"
+    },
+    "project": null,
+    "assignee": null
+   },
+   {
+    "identifier": "ENG-34",
+    "title": "Alerts: backlog",
+    "state": {
+     "name": "Backlog",
+     "type": "backlog"
+    },
+    "project": {
+     "name": "Position Alerts"
+    },
+    "assignee": null
+   },
+   {
+    "identifier": "ENG-36",
+    "title": "Orca Demo: research A",
+    "state": {
+     "name": "Todo",
+     "type": "unstarted"
+    },
+    "project": {
+     "name": "Orca Demo"
+    },
+    "assignee": null
+   },
+   {
+    "identifier": "ENG-37",
+    "title": "Orca Demo: research B",
+    "state": {
+     "name": "Todo",
+     "type": "unstarted"
+    },
+    "project": {
+     "name": "Orca Demo"
+    },
+    "assignee": null
+   },
+   {
+    "identifier": "ENG-38",
+    "title": "Orca Demo: in progress already",
+    "state": {
+     "name": "In Progress",
+     "type": "started"
+    },
+    "project": {
+     "name": "Orca Demo"
+    },
+    "assignee": null
+   },
+   {
+    "identifier": "ENG-39",
+    "title": "Orca Demo: blocked by ENG-37",
+    "state": {
+     "name": "Todo",
+     "type": "unstarted"
+    },
+    "project": {
+     "name": "Orca Demo"
+    },
+    "assignee": null
+   }
+  ]
+ }
+}
