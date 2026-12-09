@@ -98,13 +98,13 @@ Only if we revive it. The code is on `main` (`infra/harness/`) and the ENG-3, EN
 **Secrets (scripts only, never Terraform or chat)**
 
 8. GitHub App key: follow `infra/harness/RUNBOOK.md` steps 1 to 5 (`gcloud secrets versions add ... --data-file`, then `scripts/check-github.sh`).
-9. Anthropic keys: merge PR #29 (ENG-5), then run `scripts/add-anthropic-key.sh` per developer and `scripts/check-workspace.sh`.
+9. Anthropic keys (ENG-5, on `main`): replace the placeholder in `infra/harness/developers.auto.tfvars` with real Google accounts (plan fails until then), apply, then run `scripts/add-anthropic-key.sh` per developer and `scripts/check-workspace.sh`.
 10. Linear key: `gcloud secrets versions add harness-linear-api-key --data-file=-` from stdin.
 
 **Network and image (unmerged PRs)**
 
-11. Network: merge PR #32 (ENG-3, branch `ENG-3-network`), then `terraform plan`, `apply`, `scripts/check-network.sh`.
-12. Image: merge PR #27 (ENG-4, branch `ENG-4-hardened-image`; code is in `images/harness-task/`). Then `images/harness-task/scripts/build-image.sh`, `check-image.sh`, `check-image-vm.sh`. Image build needs the NATed build subnet from step 11.
+11. Network: on `main` (ENG-3, PR #32): `terraform plan`, `apply`, `scripts/check-network.sh`.
+12. Image: on `main` (ENG-4, PR #27; code is in `images/harness-task/`): apply, then `images/harness-task/scripts/build-image.sh`, `check-image.sh`, `check-image-vm.sh`. Image build needs the NATed build subnet from step 11.
 
 **Early POC VMs (optional)**
 

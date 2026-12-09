@@ -19,6 +19,11 @@ output "secret_ids" {
   value       = { for k, s in google_secret_manager_secret.this : k => s.secret_id }
 }
 
+output "anthropic_key_secret_ids" {
+  description = "Per-developer Anthropic key secrets, by slug. Each developer adds their key with scripts/add-anthropic-key.sh; see RUNBOOK.md."
+  value       = { for p, s in google_secret_manager_secret.anthropic_key : p => s.secret_id }
+}
+
 output "proxy_service_account" {
   value = google_service_account.proxy.email
 }
