@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fake `orca` for test/run-tests.sh: answers `linear list` and `linear issue` from test/fixtures.
+# Fake `orca` for run-tests.sh: answers `linear list` and `linear issue` from fixtures/.
 set -euo pipefail
 fx="${FAKE_FIXTURES:?}"
 case "$1 $2" in
