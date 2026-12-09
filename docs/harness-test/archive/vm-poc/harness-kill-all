@@ -1,0 +1,15 @@
+#!/bin/bash
+# v2: SIGKILL every process owned by user `agent` except this script and its ancestors (so the MCP server can still answer).
+keep=" "; p=$$
+while [ "$p" -gt 1 ]; do keep="$keep$p "; p=$(ps -o ppid= -p "$p" | tr -d ' '); [ -z "$p" ] && break; done
+n=0
+for _ in 1 2 3; do
+  for pid in $(pgrep -u agent); do
+    case "$keep" in *" $pid "*) continue;; esac
+    kill -KILL "$pid" 2>/dev/null && n=$((n+1))
+  done
+  sleep 0.3
+done
+left=0
+for pid in $(pgrep -u agent); do case "$keep" in *" $pid "*) ;; *) left=$((left+1));; esac; done
+[ "$left" -eq 0 ] && echo "{\"killed\":true,\"signalled\":$n}" || echo "{\"killed\":false,\"left\":$left}"

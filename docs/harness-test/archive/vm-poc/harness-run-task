@@ -1,0 +1,43 @@
+#!/bin/bash
+# usage: harness-run-task <ticket-text-file> <branch> [api|subscription]   (runs as user `agent`; returns a run id immediately)
+# Default billing is api (ANTHROPIC_API_KEY). subscription uses CLAUDE_CODE_OAUTH_TOKEN and unsets the API key.
+set -euo pipefail
+TICKET_FILE=$1; BRANCH=$2; BILLING=${3:-api}
+unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
+case "$BILLING" in
+  api) set -a; . /etc/harness/env; set +a ;;
+  subscription) set -a; . /etc/harness/env.subscription; set +a; unset ANTHROPIC_API_KEY ;;
+  *) echo "bad billing mode"; exit 2 ;;
+esac
+REPO=tristan-secord/grokbot-demo; BASE=harness-test
+RUN=run-$(date +%Y%m%d-%H%M%S)-$RANDOM; DIR=$HOME/runs/$RUN
+mkdir -p "$DIR"; cp "$TICKET_FILE" "$DIR/ticket.md"; echo "$BILLING" > "$DIR/billing"
+cat > "$DIR/askpass.sh" <<'A'
+#!/bin/sh
+case "$1" in *sername*) echo x-access-token;; *) echo "$GH_TOKEN";; esac
+A
+chmod 700 "$DIR/askpass.sh"
+export GIT_ASKPASS="$DIR/askpass.sh" GIT_TERMINAL_PROMPT=0
+git clone -q --branch "$BASE" "https://github.com/$REPO.git" "$DIR/repo"
+cd "$DIR/repo"; git config user.name "harness-agent"; git config user.email "harness-agent@users.noreply.github.com"
+git checkout -q -b "$BRANCH"
+cat > "$DIR/prompt.md" <<P
+You are a coding agent. Implement exactly one ticket and do not widen its scope.
+The repository is the current directory, on your own branch \`$BRANCH\` created from \`$BASE\`. Read HARNESS_TEST.md and AGENTS.md first.
+Run npm ci, npm run typecheck and npm test, then commit. Push with: git push origin $BRANCH (credentials are already configured).
+Then open a pull request with base \`$BASE\` (never main) via the GitHub REST API:
+curl -sS -X POST https://api.github.com/repos/$REPO/pulls -H "Authorization: Bearer \$GH_TOKEN" -H "Accept: application/vnd.github+json" -d '{...}'
+Use the repository's pull request template for the body and link the ticket. Never push to or merge into $BASE or main. Do not merge.
+
+TICKET:
+$(cat "$DIR/ticket.md")
+P
+(
+  export RUN_DIR="$DIR"
+  START=$(date +%s)
+  claude -p --model claude-sonnet-5-5 --effort high --dangerously-skip-permissions --output-format json < "$DIR/prompt.md" > "$DIR/result.json" 2> "$DIR/stderr.log" || true
+  echo "$(( $(date +%s) - START ))" > "$DIR/seconds"
+  touch "$DIR/done"
+) </dev/null >/dev/null 2>&1 &
+echo $! > "$DIR/pid"
+echo "$RUN"
