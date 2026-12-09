@@ -107,7 +107,7 @@ Not allowed, compared with orca-poc: `api.github.com`, `codeload.github.com`, Li
 
 ## Metadata server
 
-Google Cloud firewalls never filter the metadata server (169.254.169.254), which hands out the VM service account's tokens and with them `scout-anthropic-api-key`. `scout-block-metadata` (the first `ExecStartPre` of `orca.service`, run as root before every start) loads an nftables table `inet scout_metadata` that rejects every packet from user `orca` to 169.254.169.254, except DNS (udp and tcp 53, because the metadata server is the VM's resolver), and to `fd20:ce::254`. Every process Orca starts (terminals, Claude Code, the bot) runs as `orca`. root, the guest agent and the secret loader are unaffected. If `nft` is missing or the rule does not load, the script fails and Orca does not start.
+Google Cloud firewalls never filter the metadata server (169.254.169.254), which hands out the VM service account's tokens and with them `scout-anthropic-api-key`. `scout-block-metadata` (the first `ExecStartPre` of `orca.service`, run as root before every start) loads an nftables table `inet scout_metadata` that rejects every packet from user `orca` to 169.254.169.254, except DNS (udp and tcp 53, because the metadata server is the VM's resolver), and to `fd20:ce::254`. Every process Orca starts (terminals, Claude Code, the bot) runs as `orca`. root, the guest agent and the secret loader are unaffected. It runs `/usr/sbin/nft` by absolute path and sets its own root `PATH`, because the unit's `EnvironmentFile` gives every `ExecStartPre`, including root ones, the orca user's `PATH`, which has no `/usr/sbin`. Debian 12's `nftables` package installs only `/usr/sbin/nft`. If `nft` is missing or the rule does not load, the script fails and Orca does not start. `startup.sh` also stops with `FATAL: /usr/sbin/nft missing after installing nftables` before it installs the service, so a missing package shows up in the startup log and not as a restart loop.
 
 The Anthropic key is still in the `orca` service's environment, which the bot can read; that is the one credential Scout is meant to hold.
 
@@ -162,7 +162,8 @@ gcloud compute ssh <instance> --project spaces-poc-513618 --zone <zone> --tunnel
 On the Scout VM:
 
 ```bash
-sudo journalctl -u google-startup-scripts --no-pager | grep scout-startup      # ends "done: Orca 1.4.299 on 0.0.0.0:16768"
+sudo journalctl -u google-startup-scripts --no-pager | grep scout-startup      # ends "done: Orca 1.4.299 on 0.0.0.0:16768"; no FATAL lines
+systemctl show orca -p ActiveState -p NRestarts                                 # expect: ActiveState=active, NRestarts=0
 sudo journalctl -u orca --no-pager -n 50 | grep -E 'scout-(block-metadata|load-secrets)'
 
 # Egress: api.anthropic.com works (any HTTP status, e.g. 404), example.com is blocked (timeout).
@@ -174,6 +175,7 @@ sudo -u orca curl -sS -m 5 -H 'Metadata-Flavor: Google' http://169.254.169.254/c
 sudo curl -sS -m 5 -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/id; echo
 sudo -u orca getent hosts api.anthropic.com
 sudo nft list table inet scout_metadata
+sudo journalctl -u orca --no-pager | grep -c 'FATAL'                            # expect: 0
 ```
 
 From the dev VM (`orca-poc-vm`), and from a VM outside `client_source_ranges` (expect a timeout there):

@@ -13,11 +13,17 @@
 # so the service never runs without the rule; it fails, and the service does not
 # start, if nftables is missing or the rule cannot be loaded. Idempotent.
 set -euo pipefail
+# orca.service's EnvironmentFile sets the orca user's PATH, which has no
+# /usr/sbin, and systemd passes it to this "+" ExecStartPre too. Debian 12's
+# nftables package installs only /usr/sbin/nft, so use that path and a root PATH.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+NFT=/usr/sbin/nft
 
 log() { echo "scout-block-metadata: $*" >&2; }
 
-if ! command -v nft >/dev/null 2>&1; then
-  log "FATAL: nft not found; refusing to start orca without the metadata block"
+if [[ ! -x "$NFT" ]]; then
+  log "FATAL: $NFT not found (package nftables); refusing to start orca without the metadata block"
   exit 1
 fi
 if ! id -u orca >/dev/null 2>&1; then
@@ -26,7 +32,7 @@ if ! id -u orca >/dev/null 2>&1; then
 fi
 
 # One atomic transaction: create (so delete cannot fail), delete, recreate.
-nft -f - <<'NFT'
+"$NFT" -f - <<'NFT'
 table inet scout_metadata
 delete table inet scout_metadata
 table inet scout_metadata {
@@ -40,7 +46,7 @@ table inet scout_metadata {
 }
 NFT
 
-if ! nft list chain inet scout_metadata output | grep -q 'ip daddr 169.254.169.254 counter'; then
+if ! "$NFT" list chain inet scout_metadata output | grep -q 'ip daddr 169.254.169.254 counter'; then
   log "FATAL: metadata block rule not present after loading"
   exit 1
 fi

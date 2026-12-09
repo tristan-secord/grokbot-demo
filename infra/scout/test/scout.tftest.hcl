@@ -169,3 +169,19 @@ run "iap_ssh_when_enabled" {
     error_message = "allow_iap_ssh = true opens tcp:22 from the IAP range only."
   }
 }
+
+# The unit's PATH (/etc/orca/orca.env) has no /usr/sbin, where Debian 12 puts
+# nft; the metadata block must not depend on it.
+run "metadata_block_uses_absolute_nft" {
+  command = plan
+
+  assert {
+    condition     = strcontains(google_compute_instance_template.this.metadata["scout-block-metadata-script"], "NFT=/usr/sbin/nft") && !strcontains(google_compute_instance_template.this.metadata["scout-block-metadata-script"], "command -v nft")
+    error_message = "scout-block-metadata must run /usr/sbin/nft by absolute path."
+  }
+
+  assert {
+    condition     = strcontains(google_compute_instance_template.this.metadata["startup-script"], "[[ -x /usr/sbin/nft ]] || fatal")
+    error_message = "startup.sh must fail loudly if /usr/sbin/nft is missing after the install step."
+  }
+}

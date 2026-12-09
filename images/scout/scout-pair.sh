@@ -6,6 +6,9 @@
 # Usage: sudo scout-pair [--rotate]
 set -euo pipefail
 umask 077
+# runuser is in /usr/sbin; do not depend on the caller's PATH.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
 
 if [[ $EUID -ne 0 ]]; then
   echo "run as root: sudo scout-pair" >&2

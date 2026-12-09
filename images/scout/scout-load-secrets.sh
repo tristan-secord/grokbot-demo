@@ -8,6 +8,9 @@
 # /etc/orca/secret-ids lines: ENV_VAR[,ENV_VAR...]=secret-id
 set -euo pipefail
 umask 077
+# The unit's EnvironmentFile PATH is the orca user's (no sbin); use root's.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
 
 log() { echo "scout-load-secrets: $*" >&2; }
 

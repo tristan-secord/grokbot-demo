@@ -12,8 +12,16 @@
 # secrets are loaded by /usr/local/bin/scout-load-secrets (ExecStartPre).
 set -euo pipefail
 umask 022
+# Root PATH with the sbin directories (useradd, ldconfig, runuser, nft), whatever
+# the metadata script runner passes in.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
 
 log() { echo "scout-startup: $*"; }
+fatal() {
+  echo "scout-startup: FATAL: $*" >&2
+  exit 1
+}
 
 MD_URL="http://metadata.google.internal/computeMetadata/v1/instance/attributes"
 md() { curl -fsS -H "Metadata-Flavor: Google" "${MD_URL}/$1"; }
@@ -63,12 +71,24 @@ install -m 0644 -o root -g root "$WORK/managed-policy.json" /etc/orca/managed-po
 # --- OS packages: git (Orca works on git repositories and worktrees),
 # libatomic1 (the official Node.js linux-x64 build links against it; the
 # Debian 12 GCE image doesn't ship it) and nftables (scout-block-metadata) ---
-if ! command -v git >/dev/null 2>&1 || ! ldconfig -p | grep -q 'libatomic\.so\.1' ||
-  ! command -v nft >/dev/null 2>&1; then
+if ! command -v git >/dev/null 2>&1 || ! ldconfig -p | grep 'libatomic\.so\.1' >/dev/null ||
+  [[ ! -x /usr/sbin/nft ]]; then
   log "installing git, libatomic1 and nftables from the Debian archive"
   DEBIAN_FRONTEND=noninteractive apt-get update -q
   DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends git libatomic1 nftables
 fi
+# scout-block-metadata (orca.service's first ExecStartPre) runs /usr/sbin/nft
+# and refuses to start Orca without it; say so here, before the service exists.
+[[ -x /usr/sbin/nft ]] || fatal "/usr/sbin/nft missing after installing nftables; orca.service would never start"
+ldconfig -p | grep 'libatomic\.so\.1' >/dev/null || fatal "libatomic.so.1 missing after installing libatomic1"
+# Everything else this script and the helpers run; on Debian 12 GCE images
+# these come with the image (coreutils, tar, gzip, curl, passwd, util-linux,
+# systemd); git is installed above.
+for cmd in curl sha256sum tar gzip install useradd runuser systemctl git; do
+  command -v "$cmd" >/dev/null 2>&1 || fatal "required command $cmd not found"
+done
+# scout-load-secrets starts Orca without the key if gcloud is missing; warn here.
+command -v gcloud >/dev/null 2>&1 || log "WARNING: gcloud not found; scout-load-secrets cannot read scout-anthropic-api-key"
 
 # --- Node.js (pinned, from nodejs.org) ---------------------------------------
 NODE_DIR="/usr/local/lib/nodejs/node-v${NODE_VERSION}-linux-x64"
