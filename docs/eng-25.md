@@ -51,7 +51,7 @@ What Orca Cloud provides for SSO (protocol, supported identity providers, direct
  │ Dev A        │           │ Dev B        │    ...     │ Dev H        │
  │ Orca runtime │           │ Orca runtime │            │ Orca runtime │
  │ headless on  │           │ headless on  │            │ headless on  │
- │ a server,24/7│           │ a server,24/7│            │ a server,24/7│
+ │ own VM, 24/7 │           │ own VM, 24/7 │            │ own VM, 24/7 │
  │  bots owned  │           │  bots owned  │            │  bots owned  │
  │  by Dev A    │           │  by Dev B    │            │  by Dev H    │
  │  chats, runs,│           │  chats, runs,│            │  chats, runs,│
@@ -61,8 +61,10 @@ What Orca Cloud provides for SSO (protocol, supported identity providers, direct
         ▼                           ▼                           ▼
    GitHub · Linear · Slack · AI Agent Harness MCP (EM-bot identity → owner)
 
- Each developer's Mac runs only the Orca client, paired to that developer's
- server runtime (`orca environment add`), for chatting and reviewing.
+ One VM per developer, one runtime per VM. Each developer's Mac runs only the
+ Orca client, paired to that developer's VM runtime (`orca environment add`),
+ for chatting and reviewing. VMs are created and destroyed from a roster
+ file in the repo (§7).
 ```
 
 Three layers, each with one owner:
@@ -70,7 +72,7 @@ Three layers, each with one owner:
 | Layer | Holds | Owner of truth |
 | --- | --- | --- |
 | Identity | Who a person is, whether they may sign in, their role | Identity provider, synced into Orca Cloud |
-| Runtime | A developer's bots, chats, agent sessions, worktrees, orchestration runs | That developer's Orca runtime |
+| Runtime | A developer's bots, chats, agent sessions, worktrees, orchestration runs | That developer's Orca runtime, on that developer's own VM |
 | Definition | What each bot role does and its skills | `grokbot/bots/`, `grokbot/skills/` in this repo |
 
 ## 4. Identity and single sign-on
@@ -90,14 +92,16 @@ Capabilities this needs from Orca Cloud, to confirm (open question 1): SSO enfor
 
 ### 5.1 Runtime
 
-**Decided (owner): each developer's runtime runs on a server, always on, for 24/7 automation; not on the developer's Mac.**
+**Decided (owner): each developer's runtime runs headless and always on, for 24/7 automation; not on the developer's Mac.**
+
+**Decided (owner): one VM per developer, each running one headless, always-on Orca runtime (`orca serve`). Not a shared server.**
 
 - **One Orca runtime per developer.** A runtime belongs to exactly one signed-in user. Bots, chats, agent sessions, worktrees and orchestration runs live in that runtime, so separation of conversations follows from separation of runtimes rather than from per-record access checks.
-- **Headless on a server.** Each runtime runs headless with `orca serve` and stays up around the clock. It does not depend on anyone being signed in on a laptop.
-- **The Mac is only a client.** A developer's Mac pairs to their own server runtime with `orca environment add` and is used to chat with their bots and review work. Closing the laptop, or the laptop being offline, does not stop the runtime or its bots.
+- **Headless on the developer's own VM.** Each developer has their own VM, and that VM runs exactly one runtime. Each runtime runs headless with `orca serve` and stays up around the clock. It does not depend on anyone being signed in on a laptop.
+- **The Mac is only a client.** A developer's Mac pairs to the runtime on their own VM with `orca environment add` and is used to chat with their bots and review work. Closing the laptop, or the laptop being offline, does not stop the runtime or its bots.
 - **24/7 automation.** EM and Developer bots keep picking up tickets and handing them off to developers through the night with nobody signed in on a laptop. A developer who opens their Mac in the morning sees the overnight chats, runs, worktrees and pull requests in their paired runtime.
 
-Not decided: whether the eight runtimes share one server or each gets its own host (open question 3). Either way there is still one runtime per developer.
+Because each developer has their own VM, a runtime's disk, processes and connector sign-ins are not shared with another developer's runtime, and removing a developer means destroying one VM. Not decided: where the VMs live and who operates them (open question 3).
 
 ### 5.2 Bots
 
@@ -136,24 +140,61 @@ Each connector (GitHub, Linear, Slack, Google) either signs in as the developer 
 
 - **GitHub:** bots push branches and open PRs through the GitHub App (as the harness already does), with the owning developer named in the PR body. Developers review and merge with their own GitHub accounts. A bot never holds a developer's personal token.
 - **Linear and Slack:** one shared bot app per service, with the owner recorded on each comment or message. Per-developer sign-in is the alternative; which one is open question 6. This overlaps with harness open question 6 (Linear identity).
-- **Model provider accounts:** the harness requires API keys from the Commercial org with ZDR, held only by the proxy. Agents that a developer's bots start on that developer's server runtime (accounts registered there with `orca account add`) would use whatever account is registered on the runtime, for example the developer's own Claude login, unless we require otherwise. Whether agents on the server runtimes must also use the ZDR org is open question 7.
+- **Model provider accounts:** the harness requires API keys from the Commercial org with ZDR, held only by the proxy. Agents that a developer's bots start on that developer's VM runtime (accounts registered there with `orca account add`) would use whatever account is registered on the runtime, for example the developer's own Claude login, unless we require otherwise. Whether agents on the VM runtimes must also use the ZDR org is open question 7.
 
 ## 7. Lifecycle
 
-**Onboarding** (Admin, then developer):
+**Proposed.** Onboarding and offboarding are driven by a developer roster in the repo, not by manual steps. The owner has decided that onboarding and offboarding should be automated; the mechanism below is a proposal. Adding or removing a developer needs no per-developer code.
 
-1. Admin adds the person to the identity provider group. Directory sync creates the Orca Cloud user with the Developer role.
-2. The developer's headless runtime is started on the server (`orca serve`; who operates the servers is open question 3). The developer signs in to Orca with SSO and pairs their Mac to it as a client (`orca environment add`).
-3. Developer's runtime receives instances of the shared bot roles from the repo definitions (mechanism: open question 4).
-4. Developer signs in each connector that is per developer (if any, per open question 6).
-5. Admin adds the developer to the GitHub organization and Linear team.
+### 7.1 Developer roster
 
-**Offboarding** (Admin):
+A roster file in the repo (for example `infra/developers.yaml`) lists each developer:
 
-1. Remove from the identity provider group. SSO sign-in stops; directory sync deactivates the Orca Cloud user and revokes their paired clients. That developer's server runtime is shut down, so their bots stop picking up work overnight.
-2. Stop that developer's running harness tasks (an Admin action; the harness has no per-owner stop today, see open question 8).
-3. Reassign open tickets and PRs. Decide whether the developer's bot memory and chats are archived or deleted (open question 9).
-4. Remove from GitHub and Linear.
+```yaml
+- name: dev-a                    # short name; used for the VM and bot instance names
+  email: dev.a@example.com       # company email, the SSO identity
+  github: dev-a-gh               # GitHub username
+  idp_group: orca-developers     # identity-provider group
+```
+
+Onboarding is a one-line pull request that adds an entry. Offboarding is a pull request that removes it. Both are reviewed and merged by a human like any other change, so the history of who had access, when, and who approved it is in git.
+
+### 7.2 Infrastructure from the roster
+
+- **One Terraform module** (for example `orca_dev_vm`) is applied once for each roster entry. It creates the developer's VM, disk, network rules, OS user and secrets path. There is no Terraform code per developer; the roster is the only input.
+- **Prebuilt machine image** with Orca installed and `orca serve` started automatically at boot.
+- **Merging the roster pull request runs `terraform apply` in CI.** Humans still merge (existing rule); CI applies.
+
+### 7.3 First boot
+
+A first-boot script (cloud-init or similar) on the new VM:
+
+1. Registers the runtime with Orca Cloud for that developer, using a one-time enrollment token read from the secrets store.
+2. Creates that developer's bots from the bot definitions already in the repo (ENG-24, Create Orca Bots from Code), with bot instance names derived from the roster entry (for example `portfolio-em@dev-a`). How the merge-to-`main` sync and drift check then keep those instances up to date is still open question 4.
+
+No code changes are needed per developer.
+
+### 7.4 Steps that probably stay manual
+
+- The developer signs in once with SSO, which pairs their Mac to their VM runtime (`orca environment add`).
+- The developer connects their own GitHub, Linear and Slack accounts, for connectors that are per developer (open question 6). An organization-owned GitHub App could remove the GitHub step.
+
+### 7.5 Offboarding
+
+1. Delete the developer's roster line and merge.
+2. Terraform (optionally) snapshots and then destroys the VM, so the runtime and that developer's bots are gone. Whether a snapshot is kept, and for how long, is open question 9.
+3. Removing the person from the identity-provider group stops SSO sign-in. If Orca Cloud supports SCIM, their Orca account and paired devices are cut off automatically.
+4. GitHub and Linear access follow the same identity-provider group.
+5. The EM reassigns the developer's open tickets.
+
+Harness tasks the developer's EM bot started are not stopped by destroying the VM, because they run in task VMs behind the harness; stopping them is an Admin action today (open question 8).
+
+### 7.6 Dependencies
+
+This automation depends on Orca Cloud capabilities that are **not confirmed** (open question 1):
+
+- **Non-interactive runtime enrollment** (registering a runtime for a named user with a one-time token, with nobody signed in). If enrollment cannot be automated, the fallback is that the developer signs in once on their new VM to register it; the rest of the automation is unchanged.
+- **SCIM or another deprovisioning hook.** Without it, an Admin deactivates the Orca Cloud user and revokes paired devices by hand when the roster line is removed.
 
 ## 8. Security notes
 
@@ -166,14 +207,14 @@ Each connector (GitHub, Linear, Slack, Google) either signs in as the developer 
 
 Each needs an answer from the owner before implementation tickets are written. Nothing here is decided by this document.
 
-1. **Orca Cloud capabilities.** Does Orca Cloud support SSO enforcement per organization, group-to-role mapping, directory sync (SCIM) or a deprovisioning hook, and an admin view of members and paired runtimes? Which protocol (SAML, OIDC)?
+1. **Orca Cloud capabilities.** Does Orca Cloud support SSO enforcement per organization, group-to-role mapping, directory sync (SCIM) or a deprovisioning hook, and an admin view of members and paired runtimes? Which protocol (SAML, OIDC)? Does it support non-interactive runtime enrollment (registering a headless runtime for a named user with a one-time token), which the first-boot automation in §7.3 needs? If not, the fallback is a one-time developer sign-in on the new VM (§7.6).
 2. **Identity provider.** Which provider (for example Google Workspace, Okta, Microsoft Entra), and is MFA already enforced there?
-3. **Server layout.** Runtimes run headless on a server, always on (decided by the owner). Do the eight per-developer runtimes share one server, or does each get its own host? Where do the servers live and who operates them?
+3. **Where the VMs live.** One VM per developer, each running one headless, always-on runtime (decided by the owner). Which cloud account and region do the VMs live in, who operates them, and who holds the Terraform state and CI credentials that apply the roster?
 4. **Bot sync with per-developer instances.** How the merge-to-`main` sync and the nightly drift check address eight instances of each role, and how instances are named.
 5. **Shared or per-developer Reviewer and QA.** Proposed shared; needs confirmation.
 6. **Connector identity.** For Linear and Slack, a shared bot app with the owner recorded, or each developer's own sign-in?
-7. **Model accounts for agents on the server runtimes.** Must agents started from a developer's server runtime use the ZDR Commercial org, as harness tasks do, or may they use the developer's personal Claude login registered on that runtime?
+7. **Model accounts for agents on the VM runtimes.** Must agents started from a developer's VM runtime use the ZDR Commercial org, as harness tasks do, or may they use the developer's personal Claude login registered on that runtime?
 8. **Per-owner stop.** Should Admin (or the owner) be able to stop all harness tasks of one developer, between "one task" and "stop-all"?
-9. **Data on offboarding.** Are a departing developer's bot memory, chats and saved sessions archived (and for how long) or deleted?
+9. **Data on offboarding.** Are a departing developer's bot memory, chats and saved sessions archived (and for how long) or deleted? Concretely: does Terraform snapshot the VM before destroying it, and how long is the snapshot kept?
 10. **Visibility between developers.** Should a lead or Admin be able to read other developers' bot chats or sessions (for example for incident review), or are they strictly private?
 11. **Admins.** Who besides Tristan holds the Admin role?
