@@ -2,7 +2,7 @@
 # rules (network.tf), so it alone decides traffic for the Scout VM.
 #
 # Ingress: the Orca port from var.client_source_ranges (dev and Org VMs) and from
-# Google's load-balancer health checkers; SSH from IAP when var.allow_iap_ssh.
+# Google's load-balancer health checkers; SSH from IAP only when var.allow_iap_ssh (default false).
 # Egress: api.anthropic.com, Google APIs (Private Google Access VIP), and the
 # hosts the startup script installs from; everything else is denied. See
 # README.md "Egress allowlist" for what this does and does not guarantee.
@@ -40,7 +40,7 @@ locals {
 resource "google_compute_network_firewall_policy" "this" {
   project     = var.project_id
   name        = "scout-fw-policy"
-  description = "scout: ingress from client VMs, health checks and IAP; egress to api.anthropic.com, Google APIs and install mirrors; deny everything else."
+  description = "scout: ingress from client VMs and health checks (IAP SSH only if enabled); egress to api.anthropic.com, Google APIs and install mirrors; deny everything else."
 
   depends_on = [google_project_service.this]
 }

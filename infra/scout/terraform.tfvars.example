@@ -9,7 +9,7 @@
 # orca_version   = "1.4.299"
 # orca_sha256    = "76dd881e536d2d4ea5355f6ed7299538424cd43b6ce6bd13c7386117ea0eb53d"
 # orca_port      = 16768
-# allow_iap_ssh  = true
+# allow_iap_ssh  = false  # true only while pairing or running the README checks
 #
 # Who may reach Scout. A new dev or Org VM: add its subnet CIDR to
 # client_source_ranges and, if it is in a VPC not listed yet, add that VPC to

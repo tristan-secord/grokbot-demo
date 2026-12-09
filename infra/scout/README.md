@@ -12,7 +12,7 @@ It follows the `infra/orca-poc` pattern (merged PR #36): its own root module wit
 | `variables.tf` | Inputs; see "Variables". |
 | `apis.tf` | Project services (`disable_on_destroy = false`). |
 | `network.tf` | `scout-vpc`, `scout-subnet`, Cloud Router and NAT, private DNS zone for Private Google Access. |
-| `firewall.tf` | `scout-fw-policy`: ingress from client ranges, health checkers and IAP; FQDN egress allowlist; deny-all. |
+| `firewall.tf` | `scout-fw-policy`: ingress from client ranges and health checkers (IAP SSH only when `allow_iap_ssh`); FQDN egress allowlist; deny-all. |
 | `peering.tf` | Peering with each VPC in `client_vpcs`, and the egress rule added to each client VPC's firewall policy. |
 | `iam.tf` | Service account `scout-vm` with log and metric writer. |
 | `secrets.tf` | Secret Manager container `scout-anthropic-api-key` and its per-secret `secretAccessor`. |
@@ -60,7 +60,7 @@ On the VM: `/opt/orca` (Orca `v1.4.299`), `/usr/local/bin/{node,npm,npx,claude}`
 | `machine_type`, `boot_disk_size_gb`, `boot_image` | `e2-medium`, `20`, `debian-cloud/debian-12` | |
 | `client_source_ranges` | `["10.60.0.0/24"]` | Who may reach the Orca port. Default: `orca-poc-subnet`, where the current dev VM `orca-poc-vm` (10.60.0.2) lives. `0.0.0.0/0` is rejected. |
 | `client_vpcs` | `[{ network = "orca-poc-vpc", firewall_policy = "orca-poc-fw-policy" }]` | VPCs peered with `scout-vpc`; for each one with `firewall_policy`, an egress rule to Scout is added to that policy at `egress_rule_priority` (default 1300). |
-| `allow_iap_ssh` | `true` | SSH from IAP (35.235.240.0/20), for pairing and the checks below. |
+| `allow_iap_ssh` | `false` | SSH from IAP (35.235.240.0/20). Off so ingress is only from `client_source_ranges`. Set `true` for pairing and the checks below, then back to `false`. |
 | `orca_version`, `orca_sha256`, `orca_port` | `1.4.299`, `76dd881e…eb53d`, `16768` | Same pins and port as orca-poc. |
 | `node_version`, `node_sha256`, `claude_code_version` | `26.14.0`, `a7fa9204…4341c`, `2.1.332` | Same pins as orca-poc. |
 
@@ -68,7 +68,7 @@ On the VM: `/opt/orca` (Orca `v1.4.299`), `/usr/local/bin/{node,npm,npx,claude}`
 
 Clients dial `ws://<ilb_address>:16768` (output `ilb_address`). The load balancer keeps that address while Spot preemption replaces the VM behind it.
 
-**Chosen: VPC peering plus an internal load balancer.** `scout-vpc` is peered with each client VPC (both halves are in this module, so `infra/orca-poc` files are untouched), and because `orca-poc-fw-policy` ends in a deny-all egress, a rule is added to that policy allowing egress to `scout-ilb/32` on the Orca port only. Peering exchanges subnet routes only. Scout's own policy allows ingress only from `client_source_ranges` (plus health checkers and IAP SSH) and denies all egress, including into the client VPCs, so Scout cannot open connections to the dev VMs; it only answers.
+**Chosen: VPC peering plus an internal load balancer.** `scout-vpc` is peered with each client VPC (both halves are in this module, so `infra/orca-poc` files are untouched), and because `orca-poc-fw-policy` ends in a deny-all egress, a rule is added to that policy allowing egress to `scout-ilb/32` on the Orca port only. Peering exchanges subnet routes only. Scout's own policy allows ingress only from `client_source_ranges` (plus health checkers, and IAP SSH only while `allow_iap_ssh` is true) and denies all egress, including into the client VPCs, so Scout cannot open connections to the dev VMs; it only answers.
 
 **Giving a new VM access:**
 
@@ -89,7 +89,7 @@ Clients dial `ws://<ilb_address>:16768` (output `ilb_address`). The load balance
 | --- | --- | --- | --- |
 | 1000 | Ingress | allow | From `client_source_ranges`, tcp:16768, to `scout-vm`. |
 | 1010 | Ingress | allow | From 35.191.0.0/16 and 130.211.0.0/22 (Google health checkers), tcp:16768. |
-| 1020 | Ingress | allow | From 35.235.240.0/20 (IAP), tcp:22, while `allow_iap_ssh`. |
+| 1020 | Ingress | allow | From 35.235.240.0/20 (IAP), tcp:22. Created only when `allow_iap_ssh` is true (default false). |
 | 64000 | Ingress | deny | Everything else. |
 | 1050 | Egress | allow | 199.36.153.8/30 (`private.googleapis.com`) tcp:443: Secret Manager, Logging, Monitoring. |
 | 1100 | Egress | allow | FQDNs tcp:443: `api.anthropic.com`; `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` (Orca release tarball); `registry.npmjs.org` (Claude Code); `nodejs.org`. |
@@ -142,6 +142,14 @@ gcloud compute instance-groups managed rolling-action replace scout-mig --projec
 
 ## Verify
 
+IAP SSH is closed by default. Open it for the checks and pairing, and close it again afterwards:
+
+```bash
+terraform -chdir=infra/scout apply -var allow_iap_ssh=true
+# ... checks below, and pairing ...
+terraform -chdir=infra/scout apply                            # allow_iap_ssh back to false
+```
+
 Find the VM (its name and zone change after preemption) and SSH in through IAP:
 
 ```bash
@@ -172,7 +180,7 @@ From the dev VM (`orca-poc-vm`), and from a VM outside `client_source_ranges` (e
 timeout 5 bash -c '</dev/tcp/<ilb_address>/16768' && echo reachable
 ```
 
-Pair a client: on the Scout VM run `sudo scout-pair` (prints an `orca://pair?code=…` link addressed to the load balancer; treat it as a credential), then on the dev VM `orca-ide --pairing-code '<pairingUrl>' status --json`.
+Pair a client (needs IAP SSH, so `allow_iap_ssh = true` while you do it): on the Scout VM run `sudo scout-pair` (prints an `orca://pair?code=…` link addressed to the load balancer; treat it as a credential), then on the dev VM `orca-ide --pairing-code '<pairingUrl>' status --json`.
 
 ## Preemption
 

@@ -147,3 +147,25 @@ run "only_the_anthropic_secret" {
     error_message = "The VM service account gets the same project roles as orca-poc-vm and nothing else."
   }
 }
+
+run "iap_ssh_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(google_compute_network_firewall_policy_rule.allow_iap_ssh_ingress) == 0
+    error_message = "IAP SSH ingress must be off unless allow_iap_ssh is set."
+  }
+}
+
+run "iap_ssh_when_enabled" {
+  command = plan
+
+  variables {
+    allow_iap_ssh = true
+  }
+
+  assert {
+    condition     = length(google_compute_network_firewall_policy_rule.allow_iap_ssh_ingress) == 1 && toset(google_compute_network_firewall_policy_rule.allow_iap_ssh_ingress[0].match[0].src_ip_ranges) == toset(["35.235.240.0/20"])
+    error_message = "allow_iap_ssh = true opens tcp:22 from the IAP range only."
+  }
+}

@@ -80,9 +80,9 @@ variable "client_vpcs" {
 }
 
 variable "allow_iap_ssh" {
-  description = "Allow SSH (tcp:22) from Identity-Aware Proxy TCP forwarding (35.235.240.0/20), for pairing and the checks in README.md. IAP also requires IAM (roles/iap.tunnelResourceAccessor). Set false to close it."
+  description = "Allow SSH (tcp:22) from Identity-Aware Proxy TCP forwarding (35.235.240.0/20). Off by default so ingress is only from client_source_ranges (and health checkers). Set true temporarily for pairing and the checks in README.md, then set it back. IAP also requires IAM (roles/iap.tunnelResourceAccessor)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "orca_version" {
