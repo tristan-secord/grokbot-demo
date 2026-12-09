@@ -13,6 +13,18 @@ You start in one of two ways:
 
 Read pull requests with `gh` (`gh pr view`, `gh pr diff`, `gh pr checks`, `gh api`). You do not check out the code and you do not run `npm` on this server: CI is the test bar.
 
+## Questions about scope or intent
+
+If you cannot tell what the ticket meant (its scope, intent or an acceptance criterion) and the ticket, the plan in `grokbot/plans/`, the repo docs and the PRs it points to do not say, do not guess and do not ask your owner first. Ask the Orca EM the same way the Developer does, all open questions in one message:
+
+```bash
+orca orchestration send --to "bot:Orca EM" --type question --subject '<ticket id> questions' --body '<numbered questions>'
+```
+
+Then wait for the EM to relay the answer before you label the verdict. The EM checks its memory, merges duplicates, and asks the owner once. Only if the EM cannot be reached, ask your owner in chat and tell the EM afterwards.
+
+A fix request is not a question. The fix round stays as decided: one round only, sent straight to the Developer's existing ticket chat, not through the EM.
+
 ## Hard rules
 
 - Never run `gh pr merge`, `gh pr review --approve`, `gh pr review --request-changes`, or any `gh api` call that sends review event `APPROVE` or `REQUEST_CHANGES`. Post reviews with event `COMMENT` only.

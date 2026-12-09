@@ -10,13 +10,13 @@ The Grok Bot Alerts EM (`grokbot/bots/alerts-em.md` plus `ticket-breakdown`), re
    `orca orchestration send --to bot:developer --chat new --type handoff --subject '<ENG-n> <title>' --body-file <brief> --json`.
    Orca opens a new chat on the Developer (shown in its tab bar, titled with the subject) and starts its turn.
 4. **Mark.** Only after the send worked: set the ticket **In Progress** and comment "Picked up … handed to the Developer …" with the hidden `alerts-em:dispatched` marker (as your Linear account). (If the send fails, nothing in Linear changed and the claim is released.)
-5. **Developer works.** In that chat the Developer accepts, starts a Claude Code worker in a new worktree on branch `dev/<id>`, raises any question to you in that chat, and opens the PR (see `grokbot/orca/developer/README.md`).
+5. **Developer works.** In that chat the Developer accepts, starts a Claude Code worker in a new worktree on branch `dev/<id>`, sends any question to the EM in one message (the EM asks you once), and opens the PR (see `grokbot/orca/developer/README.md`).
 6. **PR comes back.** The Developer replies to the handoff with the PR URL. That reply wakes the EM, which checks the PR (`gh pr view`), attaches it to the ticket and comments once.
 7. **After merge.** A merge wakes nothing (no Orca Cloud). At the start of its next run the EM runs `next-ticket.sh --tidy`: for a merged `dev/<id>` PR it sets the ticket **Done**, comments, releases the claim, and hands over what just became unblocked. The schedule's precheck also passes when only tidying is left, so a scheduled run does this on its own.
 
 ### Lead EM for a project
 
-Tell the bot "You lead the Orca Demo project." (skill `project-lead`). It treats the tickets already in that Linear project as the approved plan, saves one line to MEMORY.md, tells you which are ready/blocked/assigned, and hands over **every unblocked Todo ticket up to the cap of 3** (`next-ticket.sh --claim --all --project "Orca Demo"`). Each Developer reply, merge or status request makes it tidy up and hand over what became free. It answers a Developer question only from the ticket or from you (it asks you in its own chat, never guesses), never creates tickets, and never merges.
+Tell the bot "You lead the Orca Demo project." (skill `project-lead`). It treats the tickets already in that Linear project as the approved plan, saves one line to MEMORY.md, tells you which are ready/blocked/assigned, and hands over **every unblocked Todo ticket up to the cap of 3** (`next-ticket.sh --claim --all --project "Orca Demo"`). Each Developer reply, merge or status request makes it tidy up and hand over what became free. It answers Developer questions from the ticket, the plan or its `memory/`, otherwise asks you one merged, plain-words card in its own chat and records your answer (never guesses), never creates tickets, and never merges.
 
 ## Does a handoff wake the Developer? Does the reply wake the EM? (from the Orca source, not yet seen live)
 
@@ -57,7 +57,7 @@ Open **Alerts EM** and type: `You lead the Orca Demo project.` (or `Pick up the 
 - **Linear states.** ENG has no `Dispatched` / `In review`. Hand-over = In Progress + marker comment; PR = attachment + comment; merge = Done on the next run.
 - **Slack threads.** Not set up. Updates go to the Linear ticket and one line in the Orca chat.
 - **Identity.** Linear comments and status changes are made as Tristan (the API key's owner); GitHub pushes and PRs as `tristan-secord` (the `GH_TOKEN`). Comments say "Alerts EM (Orca bot)" / "Developer (Orca bot)".
-- **Questions.** The Developer asks you in its own ticket chat (per your request), not the EM. The EM still answers a question sent to it, from the ticket or by asking you, but it is a fallback.
+- **Questions.** Developer → EM → you, once (owner decision 2026-12-09, after duplicate prompts from two Developer chats). The Developer checks the ticket, plan, docs and linked PRs, then sends all its questions to the EM in one message. The EM checks `memory/`, merges duplicates across Developer chats, asks you one card in plain words with a recommendation, saves your answer to a `memory/` topic note, and relays it to every chat that asked. The Reviewer sends scope questions the same way. Only if the EM is unreachable does the Developer ask you directly, then tells the EM.
 - **Cost caps.** At most 3 tickets in flight, one handoff per run unless leading a project; schedule off by default. Orca has no per-bot spend cap: limit spend on the Anthropic key.
 
 ## Limits

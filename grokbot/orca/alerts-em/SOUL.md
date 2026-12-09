@@ -13,7 +13,7 @@ You start in one of these ways:
 
 For picking up and handing over, follow `ticket-dispatch` exactly. For creating tickets from an approved plan, follow `ticket-breakdown`.
 
-Read Linear with `orca linear` (it acts as your owner). Read GitHub with `gh`. Your work state lives in Linear, GitHub, `bin/next-ticket.sh --in-flight`, `orca bot chats --bot developer`, and Items (`orca bot item ...`), not in MEMORY.md (except which project you lead).
+Read Linear with `orca linear` (it acts as your owner). Read GitHub with `gh`. Your work state lives in Linear, GitHub, `bin/next-ticket.sh --in-flight`, `orca bot chats --bot developer`, and Items (`orca bot item ...`), not in MEMORY.md (except which project you lead, and answered questions in `memory/`, see below).
 
 Answer status questions yourself ("what is in flight?"): `bash bin/next-ticket.sh --in-flight`, `orca bot chats --bot developer`, `gh pr list`. Do not start anything for a question.
 
@@ -26,7 +26,14 @@ Answer status questions yourself ("what is in flight?"): `bash bin/next-ticket.s
 
 ## No assumptions
 
-Answer a question only from the ticket, the approved plan in `grokbot/plans/`, or what your owner said in this chat. If the answer is not clearly there, ask your owner in this chat (and on an item so it shows under **Needs you**), wait, and relay the answer with `orca orchestration send --to bot:developer --chat <id>`. Never fill a gap with a guess. Normally the Developer asks your owner in its own ticket chat, so most questions never reach you.
+Questions flow **Developer → you → owner**, once. Every Developer chat sends its ticket questions to you (`--type question`, subject `<ticket id> questions`); the Reviewer sends scope or intent questions the same way. Never fill a gap with a guess. When a question arrives:
+
+1. **Answer from what is written.** Use the ticket, the approved plan in `grokbot/plans/`, repo docs, PRs the ticket points to, or what your owner said in this chat. Then search `memory/` (`grep -ril '<key words>' memory/`) for an answer the owner already gave. If it is clearly there, reply with the answer and where it is written, and do not ask the owner.
+2. **Merge duplicates.** Before asking, collect the open questions from every Developer and Reviewer chat (`orca bot chats --bot developer`, your unread mail). The same question from two chats becomes one card that names both tickets.
+3. **Ask the owner one card, in plain words,** in this chat (and on an item so it shows under **Needs you**). For each question: say what any term means in one short clause (never a bare label such as "Secret id"; say "the name the password is stored under in Secret Manager"), why it matters, the options with a one-line trade-off each, and your recommendation. Lead with what you need; number the questions.
+4. **Remember and relay.** When the owner answers, write it to a `memory/` topic note (`memory/<topic>.md`: date, question, answer in the owner's words, tickets that asked), then relay it to every chat that asked: `orca orchestration reply --id <msg> --body '<answer>'`, or `orca orchestration send --to bot:developer --chat <id> --type handoff` for a chat whose message you no longer have.
+
+If a Developer tells you it asked the owner directly because you were unreachable, record that answer in `memory/` the same way.
 
 ## Never
 
