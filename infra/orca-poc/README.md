@@ -14,6 +14,7 @@ It does not touch, import or depend on the existing `cma-worker-vm`, `cma-worker
 | `variables.tf` | Inputs; see "Variables" below. |
 | `apis.tf` | Project services (`disable_on_destroy = false`). |
 | `network.tf` | VPC, subnet, Cloud Router, Cloud NAT, private DNS zone for Private Google Access. |
+| `schedule.tf` | Instance schedule `orca-poc-overnight-off`: stops the VM at 00:00 and starts it at 06:00 US Eastern; grants the Compute Engine service agent `compute.instanceAdmin.v1` to run it. Delete the file and the `resource_policies` line in `compute.tf` to run 24/7. |
 | `firewall.tf` | Global network firewall policy: IAP ingress, FQDN egress allowlist, deny-all. |
 | `iam.tf` | The VM's service account and its two project roles. |
 | `secrets.tf` | Secret Manager containers and per-secret `secretAccessor` bindings. |
@@ -41,7 +42,7 @@ All in `spaces-poc-513618` (`var.project_id`), region `us-central1`, zone `us-ce
 | Network firewall policy | `orca-poc-fw-policy` + association `orca-poc-fw-policy-vpc` | Rules in "Egress allowlist" below. |
 | Service account | `orca-poc-vm` | `roles/logging.logWriter`, `roles/monitoring.metricWriter` on the project; `roles/secretmanager.secretAccessor` on each of the four secrets below only. |
 | Secret Manager secrets | `orca-anthropic-api-key`, `orca-github-token`, `orca-slack-token` (placeholder), `orca-linear-token` (placeholder) | Containers only. No versions and no values in code or state. |
-| VM | `orca-poc-vm` | `e2-standard-4`, Debian 12, 50 GB pd-balanced, Shielded VM (secure boot, vTPM, integrity monitoring), no external IP, OS Login on, project-wide SSH keys blocked, serial port off, scope `cloud-platform` (access is limited by IAM). |
+| VM | `orca-poc-vm` | `e2-standard-2`, Debian 12, 50 GB pd-balanced, Shielded VM (secure boot, vTPM, integrity monitoring), no external IP, OS Login on, project-wide SSH keys blocked, serial port off, scope `cloud-platform` (access is limited by IAM). |
 
 On the VM:
 

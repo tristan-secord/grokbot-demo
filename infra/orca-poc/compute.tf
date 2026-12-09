@@ -9,6 +9,7 @@ resource "google_compute_instance" "orca" {
   machine_type = var.machine_type
 
   allow_stopping_for_update = true
+  resource_policies         = [google_compute_resource_policy.overnight_off.id]
 
   boot_disk {
     initialize_params {

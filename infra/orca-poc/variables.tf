@@ -25,7 +25,7 @@ variable "subnet_cidr" {
 variable "machine_type" {
   description = "Machine type of the Orca VM."
   type        = string
-  default     = "e2-standard-4"
+  default     = "e2-standard-2"
 }
 
 variable "boot_disk_size_gb" {
