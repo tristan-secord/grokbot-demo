@@ -2,7 +2,7 @@
 
 The Orca bots on the current server, as files, and a script that applies them to an Orca server. A new VM clones this repo, runs the script, and gets the same bots. This follows `docs/eng-24.md` (create each bot once by hand, then apply by script). It sits beside `grokbot/` and is laid out like it, so the two setups can be compared.
 
-The files were copied from the live bots on 2026-12-09 without changes. Changing them changes the bots' behavior, so a change is a pull request for human review.
+The files were copied from the live bots on 2026-12-09 (ENG-29). ENG-45 merged the older `grokbot/orca/` into this folder, which is now the only place the Orca bots are defined; `grokbot/orca/` is gone. Changing these files changes the bots' behavior, so a change is a pull request for human review.
 
 ## Layout
 
@@ -16,14 +16,16 @@ orca/
     .claude/settings.json
   skills/<skill>/SKILL.md
   automations/<name>.json
-  scripts/apply.mjs
+  scripts/apply.mjs         bot files and automations
+  scripts/server-setup.sh   server setup that is not bot files (repo checkout, Linear, sweep date)
+  tests/<bot>/run-tests.sh  offline tests for a bot's scripts and rules (run by npm test)
 ```
 
 | Repo folder | Orca bot | Folder on the current server | Skills |
 | --- | --- | --- | --- |
 | `bots/orca-em` | Orca EM (formerly Alerts EM) | `alerts-em` | project-lead, ticket-breakdown, ticket-dispatch |
 | `bots/developer` | Developer | `developer` | ticket-questions, ticket-work |
-| `bots/reviewer` | Reviewer | `reviewer` | pr-review-checklist |
+| `bots/reviewer` | Reviewer | `reviewer` | review-loop, review-sweep, review-money-math, review-boundaries, review-tests, review-assumptions |
 
 `definition.json`:
 
@@ -86,6 +88,11 @@ On the VM, with Orca 1.4.299 running headless (`orca serve`), signed in as the p
    node orca/scripts/apply.mjs
    ```
    This writes the bot files and creates the automations. It is safe to run again.
+4b. Set up the server, once (safe to run again):
+   ```sh
+   sudo bash orca/scripts/server-setup.sh
+   ```
+   It clones grokbot-demo to `/var/lib/orca/workspace/grokbot-demo` for the Developer's workers (git identity, `gh` credential helper, a `pre-push` hook that refuses `main`) and registers it as an Orca project. It also connects Orca's Linear from `/etc/orca/secrets.env` if needed, and writes the Reviewer's sweep start date (`bin/pending-prs.conf`, `REVIEW_SINCE`, default now) once. Without that date the sweep's precheck refuses to run.
 5. Connect each bot's accounts in the Orca app, once:
    - Orca EM: GitHub and Linear.
    - Reviewer: GitHub.
@@ -97,4 +104,6 @@ On the VM, with Orca 1.4.299 running headless (`orca serve`), signed in as the p
 
 - On the current server the automations run in an existing folder workspace (`folder:<id>`). That id is different on each host, so the files do not record it, and the script passes no `--workspace`. Not yet checked: which workspace `orca automations create --bot` picks on a fresh server.
 - The prompts still name the Orca EM as "Alerts EM" (for example `bot:Alerts\ EM`), as they do on the live server today. Fixing that is a behavior change for another ticket.
+- The Reviewer sweep automation (`Review new PRs (sweep)`, every 15 minutes) is created disabled. Enabling it is the owner's decision.
+- Tests: `npm test` runs `test/orca.test.ts`, which runs `orca/tests/<bot>/run-tests.sh` (needs `bash` and `jq`).
 - After the files change, the script has to be run again by hand. The sync on merge and the nightly drift check described in `AGENTS.md` do not exist yet (`docs/eng-24.md`, section 5.4).
