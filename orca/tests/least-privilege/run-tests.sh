@@ -42,9 +42,13 @@ for dir in "$bots"/*/; do
   # Bots with a shell: everything below. The Researcher has no shell and is covered by its own tests.
   deny_has "$s" Bash && continue
   missing=()
-  for r in RemoteTrigger ListMcpResourcesTool ReadMcpResourceTool ReadMcpResourceDirTool \
-           mcp__claude_ai_Gmail mcp__claude_ai_Google_Drive mcp__claude_ai_Google_Calendar mcp__claude_ai_Claude_Docs; do
-    deny_has "$s" "$r" || missing+=("$r")
+  deny_has "$s" RemoteTrigger || missing+=(RemoteTrigger)
+  # The owner keeps the claude.ai connectors and MCP resource tools for the Orca EM (ENG-67); the others deny them.
+  connectors=(ListMcpResourcesTool ReadMcpResourceTool ReadMcpResourceDirTool
+              mcp__claude_ai_Gmail mcp__claude_ai_Google_Drive mcp__claude_ai_Google_Calendar mcp__claude_ai_Claude_Docs)
+  for r in "${connectors[@]}"; do
+    if [[ $bot == orca-em ]]; then deny_has "$s" "$r" && missing+=("(orca-em must not deny $r)")
+    else deny_has "$s" "$r" || missing+=("$r"); fi
   done
   for p in "${secret_paths[@]}"; do
     deny_has "$s" "Read($p)" || missing+=("Read($p)")
@@ -55,11 +59,12 @@ for dir in "$bots"/*/; do
     [[ $f == "$own" ]] && continue
     p="//var/lib/orca/profile/bots/$f/**"
     deny_has "$s" "Edit($p)" || missing+=("Edit($p)")
-    # The Director checks what apply.mjs wrote, so it may read other bots' homes; nobody else needs to.
-    [[ $bot == director-of-engineering ]] || deny_has "$s" "Read($p)" || missing+=("Read($p)")
+    # The Director checks what apply.mjs wrote, and the owner lets the Orca EM read other bots' homes (ENG-67).
+    if [[ $bot == director-of-engineering || $bot == orca-em ]]; then deny_has "$s" "Read($p)" && missing+=("(must not deny Read($p))")
+    else deny_has "$s" "Read($p)" || missing+=("Read($p)"); fi
   done
   deny_has "$s" "Read(//var/lib/orca/profile/bots/$own/**)" && missing+=("(denies its own home)")
-  [[ ${#missing[@]} == 0 ]] && ok "$bot: denies connectors, credential files and other bots' homes" || bad "$bot: deny list is missing: ${missing[*]}"
+  [[ ${#missing[@]} == 0 ]] && ok "$bot: denies what its role does not need (connectors, credential files, other bots' homes)" || bad "$bot: deny list is wrong: ${missing[*]}"
   for c in "gh auth token" "git push origin main" "gh pr merge 1"; do
     bash_denied "$s" "$c" && ok "$bot: denies \`$c\`" || bad "$bot: allows \`$c\`"
   done
