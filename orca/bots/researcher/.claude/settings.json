@@ -1,0 +1,47 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch"
+    ],
+    "deny": [
+      "Agent",
+      "AskUserQuestion",
+      "Bash",
+      "BashOutput",
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "Edit",
+      "EnterPlanMode",
+      "EnterWorktree",
+      "ExitPlanMode",
+      "ExitWorktree",
+      "Glob",
+      "Grep",
+      "KillShell",
+      "LSP",
+      "ListAgents",
+      "ListMcpResourcesTool",
+      "Monitor",
+      "MultiEdit",
+      "NotebookEdit",
+      "Read",
+      "ReadMcpResourceDirTool",
+      "ReadMcpResourceTool",
+      "RemoteTrigger",
+      "ReportFindings",
+      "ScheduleWakeup",
+      "SendMessage",
+      "Skill",
+      "SlashCommand",
+      "Task",
+      "TaskStop",
+      "TodoWrite",
+      "ToolSearch",
+      "WaitForMcpServers",
+      "WebFetch",
+      "Write",
+      "mcp__*"
+    ]
+  }
+}
