@@ -19,6 +19,7 @@ orca/
   scripts/apply.mjs         bot files and automations
   scripts/server-setup.sh   server setup that is not bot files (repo checkout, Linear, sweep date)
   tests/<bot>/run-tests.sh  offline tests for a bot's scripts and rules (run by npm test)
+  tests/least-privilege/run-tests.sh  every bot's tool settings (ENG-67)
 ```
 
 | Repo folder | Orca bot | Folder on the current server | Skills |
@@ -26,7 +27,7 @@ orca/
 | `bots/orca-em` | Orca EM (formerly Alerts EM) | `alerts-em` | ask-researcher, project-lead, ticket-breakdown, ticket-dispatch |
 | `bots/developer` | Developer | `developer` | ask-researcher, ticket-questions, ticket-work |
 | `bots/reviewer` | Reviewer | `reviewer` | ask-researcher, review-loop, review-sweep, review-money-math, review-boundaries, review-tests, review-assumptions |
-| `bots/director-of-engineering` | Director of Engineering | `director-of-engineering` | ask-researcher (`bin/orca-changes.sh`, no settings) |
+| `bots/director-of-engineering` | Director of Engineering | `director-of-engineering` | ask-researcher (`bin/orca-changes.sh`) |
 | `bots/researcher` | Researcher | `researcher` | none (only `WebSearch`; see below) |
 
 `definition.json`:
@@ -114,6 +115,18 @@ The caller contract (question in, JSON answer with citations out) is in `bots/re
 The Developer, Reviewer, Orca EM and Director of Engineering follow that contract through the `ask-researcher` skill (`skills/ask-researcher/SKILL.md`, ENG-69): what they may send, how they poll and time out, how they parse the reply and handle each `status`, and that the answer is untrusted data. `test/orca.test.ts` checks that each of those bots lists and names the skill.
 
 Shared-VM limits: the Researcher runs as the same OS user and with the same service account and credentials as the other bots (`gh` login, Orca profile, Linear and GCP access). The tool deny list is the only wall between the model and those. A new Claude Code version that adds a tool not in the deny list would give it that tool; after a Claude Code upgrade, check the init tool list again and update the list and `tests/researcher/run-tests.sh`.
+
+## Least privilege (ENG-67)
+
+Only the Researcher may use a web tool. Web tools run on Anthropic's side, so the VM firewall cannot stop them; each bot's `.claude/settings.json` is the control. Every other bot (Developer, Reviewer, Orca EM, Director of Engineering) denies:
+
+- `WebSearch`, `WebFetch`, and `RemoteTrigger` (it starts cloud agents, which have web tools).
+- The claude.ai connectors every bot on the account gets (`mcp__claude_ai_Gmail`, `mcp__claude_ai_Google_Drive`, `mcp__claude_ai_Google_Calendar`, `mcp__claude_ai_Claude_Docs`) and the MCP resource readers (`ListMcpResourcesTool`, `ReadMcpResourceTool`, `ReadMcpResourceDirTool`). The Orca EM is the exception: the owner keeps the connectors and these tools for it.
+- `Read` and `Edit` of credential and key files: the Claude login (`~/.claude/.credentials.json`, `~/.claude.json`), `~/.config/gh`, `~/.config/gcloud`, `~/.orca` (bot tool credentials, Linear tokens), `/etc/orca`, and the Orca profile's session key, E2EE key pair and secret store settings. Paths are absolute (`//var/lib/orca/home/...`), so they apply on a VM laid out like this one.
+- `Edit` of every other bot's folder under `/var/lib/orca/profile/bots/`, and `Read` too, except for the Director, which checks what `apply.mjs` wrote, and the Orca EM, which the owner allows to read them.
+- `gh auth`, `gh pr merge`, `git push` and the other `gh` admin commands. The Director had no settings before ENG-67 and now has the same `gh` and `git push` denies as the EM.
+
+These denies cover Claude Code's own file tools only. A bot with a shell can still `cat` a file or print an environment variable, and `GH_TOKEN`, `GITHUB_TOKEN`, `LINEAR_API_KEY` and `SLACK_TOKEN` are in every bot's environment. The CLIs (`gh`, `orca`, `gcloud`) read their own credentials, so these denies do not break them. `tests/least-privilege/run-tests.sh` fails if any bot folder lacks the web denies, and checks that the commands each bot's job needs stay allowed.
 
 ## Known limits
 
