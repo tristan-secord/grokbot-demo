@@ -6,9 +6,31 @@ This is a spike. It gives findings and commands only. No code, `infra/` or `imag
 
 **Starting point.** ENG-37 (PR #55, `docs/eng-37.md`) designed an HTTPS job service on the Scout Spot VM. Anthropic runs `web_search` and `web_fetch` on its own side, so Scout only needs to hold the Anthropic key, make one Messages API call and return text and citations. This spike checks whether Cloud Run can do that job with no VM, no Spot recreation and no install egress. PR #51 (ENG-30) is the source for the pairing loss on recreation.
 
-## 0. What could and could not be run from `orca-poc-vm`
+## Results measured on 2026-12-10 (live run)
 
-The worker VM's service account (`orca-poc-vm@spaces-poc-513618.iam.gserviceaccount.com`) cannot create anything this spike needs. The checks below were run on that VM. Everything else in this document is either from Google and Anthropic documentation (marked **docs**) or is a command for the owner to run (§5). Nothing was verified on a live Cloud Run service.
+The owner ran §5 steps 1 to 7 in `spaces-poc-513618`, `us-central1`. The service is `scout-spike-svc`, revision `scout-spike-svc-00001-cbb`, Dockerfile build. Its URLs are `https://scout-spike-svc-549752650942.us-central1.run.app` and `https://scout-spike-svc-csuhjhxelq-uc.a.run.app`. The worker then ran step 8 from `orca-poc-vm`, through the owner's private `run.app.` zone and with no `--resolve`. Spend was **one** Messages API request, about **$0.12** of the $0.50 cap.
+
+| Q | Check | Result |
+| --- | --- | --- |
+| Q2 | VM, before deploy (polled every 30 s with an ID token) | `404` (no such service) |
+| Q2 | VM, after deploy, before `run.invoker` had propagated | `403` (5 polls, about 2.5 min) |
+| Q2 | VM, valid ID token (`aud` = service URL), after step 6 | **`200 {"ok":true}`** in 0.17 s, via `199.36.153.8` (private VIP) |
+| Q2 | Same through the `…-uc.a.run.app` URL | `200`, via `199.36.153.11` |
+| Q2 | No token / garbage token / token with `aud=https://example.com` | `403` / `401` / `401` |
+| Q2 | Owner's laptop, valid ID token, `GET /` (step 5) | `404`. This is the internal-ingress rejection, not the probe: the probe answers `200` on **every** path (any unknown path returns `{"ok":true}`), so a `404` can only come from Cloud Run's front end. Cloud Run returns 404 for requests that an `internal` ingress setting blocks. |
+| Q1 | `/egress` from inside the service | `api.anthropic.com/v1/models` → **`401`** in 131 ms (reached; no key sent). `example.com` → `ETIMEDOUT`, `github.com` → timeout (5 s), `registry.npmjs.org` → `ETIMEDOUT`, `www.google.com` → `ETIMEDOUT`, `storage.googleapis.com` → timeout (5 s). |
+| Q3 | `/ask?q=What changed in the latest Node.js LTS release? Cite sources.` | `200` in **17.4 s** (17.5 s at the caller). 1 API call (no `pause_turn`), `claude-sonnet-5-5`, `stop_reason: end_turn`. **43,785 input + 1,795 output tokens, 1 web search, 2 web fetches.** It returned a 2,073-character answer with inline markdown links, and **0 structured citations** (see below). |
+| Q3 | `/sleep?s=420` (7 minutes with no bytes sent) | **`200` after 420.2 s.** The connection through the private VIP and the Cloud Run front end held. |
+
+**Cost of that one request:** 43,785 × $2/M + 1,795 × $10/M + 1 search × $0.01 = $0.0876 + $0.0180 + $0.0100 ≈ **$0.116**. That uses Sonnet 5.5 list prices of $2 per million input tokens and $10 per million output tokens. Web fetch adds tokens only. Nearly all the cost is the fetched and searched content counted as input tokens. Lower `max_content_tokens` and `max_uses` to cap it. Cloud Run time was 17 s at 1 vCPU, a fraction of a cent.
+
+**Citations finding:** the model cited its sources as inline markdown links, not as `citations` arrays on text blocks, so the probe's citation extraction found 0. The real service (ENG-37 follow-up 2) must not rely only on `text[].citations`. It should also collect the URLs from the `web_search_tool_result` and `web_fetch_tool_result` blocks, or ask for cited output explicitly, and test that.
+
+**Not measured:** a cold start. The poll kept the instance warm, `min-instances` was 0, and the first measured call took 0.17 s. Multi-call `pause_turn` was not measured either; it did not occur.
+
+## 0. What could and could not be run from `orca-poc-vm` (before the owner's run)
+
+The worker VM's service account (`orca-poc-vm@spaces-poc-513618.iam.gserviceaccount.com`) cannot create anything this spike needs. The checks below were run on that VM. Everything else in this document is either from Google and Anthropic documentation (marked **docs**) or is a command for the owner to run (§5). Live results are in the section above.
 
 | Check (run on `orca-poc-vm`, 2026-12-10) | Result |
 | --- | --- |
@@ -32,7 +54,7 @@ timeout 8 curl -sS -o /dev/null -w '%{http_code}\n' https://x-uc.a.run.app/     
 timeout 8 curl -sS -D - -o /dev/null --resolve x-uc.a.run.app:443:199.36.153.8 https://x-uc.a.run.app/ | head -1  # -> HTTP/2 404
 ```
 
-**Not run yet:** no Messages API call has been made. The owner approved using the existing secret `orca-anthropic-api-key` (read into a shell variable only, never on disk) with a total spend cap of 0.50 USD. On 2026-12-10 the read failed:
+**Before the owner's run:** The owner approved using the existing secret `orca-anthropic-api-key` (read into a shell variable only, never on disk) with a total spend cap of 0.50 USD. On 2026-12-10 the read failed:
 
 ```sh
 gcloud secrets versions access latest --secret=orca-anthropic-api-key --project=spaces-poc-513618 >/dev/null
@@ -43,7 +65,7 @@ The worker did not try older versions, because a disabled latest version looks d
 
 ## 1. Q1: Can Cloud Run reach only `api.anthropic.com` (plus Secret Manager)?
 
-**Answer: mostly yes, for traffic the container itself sends. This is from the docs and has not been tested here.** The shape is: Direct VPC egress with `--vpc-egress=all-traffic` into a dedicated subnet, a global network firewall policy on that VPC with one FQDN allow rule and a deny-all, and Cloud NAT for the one allowed internet destination.
+**Answer: yes for traffic the container sends, and this is now measured (see Results).** From inside the service only `api.anthropic.com` answered; `example.com`, `github.com`, `registry.npmjs.org`, `www.google.com` and `storage.googleapis.com` all timed out. The secret reached the container through `--set-secrets` with no Secret Manager egress rule. The shape is: Direct VPC egress with `--vpc-egress=all-traffic` into a dedicated subnet, a global network firewall policy on that VPC with one FQDN allow rule and a deny-all, and Cloud NAT for the one allowed internet destination.
 
 - **Secret Manager needs no egress rule.** With `--set-secrets ANTHROPIC_API_KEY=<secret>:latest`, Cloud Run reads the secret when the instance starts, outside the instance's network path (**docs**). The container never calls `secretmanager.googleapis.com`. So the firewall policy needs only `api.anthropic.com`.
 - **The firewall policy applies to Direct VPC egress (docs).** Instances send traffic from IPs in the chosen subnet, and the VPC's network firewall policies filter it. That includes Cloud NGFW Standard FQDN objects, which already work in `orca-poc-fw-policy`. With `all-traffic`, internet-bound traffic also enters the VPC, and it needs Cloud NAT to leave. Without VPC egress, Cloud Run has open internet egress that cannot be restricted at all.
@@ -64,9 +86,9 @@ What **cannot** be restricted, or is weaker than on the VM:
 
 ## 2. Q2: Can a VM in `orca-poc-vpc` call it privately with a Google ID token?
 
-**Answer: yes in principle. The network path is shown above. An authenticated call is not shown.**
+**Answer: yes, measured (see Results).** `orca-poc-vm` got `200` with its own ID token through the `private.googleapis.com` VIP, with no new firewall rule, once `roles/run.invoker` was granted and the private `run.app.` zone existed. Without a token it got `403`, and with a bad token `401`. From outside the VPC, the owner's laptop got `404` even with a valid token.
 
-**Blocker:** the service does not exist yet, and this VM's service account cannot create it or bind `roles/run.invoker` to itself (§0). The owner's commands are in §5.
+IAM took about 2.5 minutes to propagate after the binding (5 polls at `403`). The table below is what was required. It is all now in place for the spike.
 
 What the docs require, and the state of each piece for `orca-poc-vm`:
 
@@ -81,7 +103,7 @@ What the docs require, and the state of each piece for `orca-poc-vm`:
 
 ## 3. Q3: Messages API with `web_search` and `web_fetch` from Cloud Run: latency, cost, long requests
 
-**Answer: expected to work. Not measured; the measurement is part of the owner's run (§5 step 8).**
+**Answer: works, measured (see Results).** One request with `web_search` and `web_fetch` took 17.4 s, used 43,785 input and 1,795 output tokens, 1 search and 2 fetches, and cost about $0.116. A request held open for 7 minutes with no data returned `200`. The notes below are the general limits.
 
 - **Works.** The call is an ordinary HTTPS POST to `api.anthropic.com`, which the §1 policy allows. The tools are `web_search_20260209` and `web_fetch_20260209`. A `pause_turn` stop reason means the call must be continued. The §5 probe does this and sums `usage` across the calls.
 - **Latency.** This is mostly model time and search time, not Cloud Run time. Expect tens of seconds for a question that needs a few searches and fetches. Add a cold start of a few seconds when `min-instances=0`. The probe reports the wall-clock `ms`.
@@ -201,7 +223,7 @@ gcloud secrets add-iam-policy-binding orca-anthropic-api-key --member=serviceAcc
 #     gcloud projects add-iam-policy-binding $P --member=serviceAccount:$PN-compute@developer.gserviceaccount.com \
 #       --role=roles/run.builder --condition=None
 
-# 5. Expect 403 or 404 from your workstation: ingress=internal rejects the internet
+# 5. Expect 404 from your workstation: ingress=internal rejects the internet (measured: 404; the probe itself never returns 404)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $(gcloud auth print-identity-token)" $URL/
 
 # 6. Let orca-poc-vm invoke this one service only
@@ -251,7 +273,17 @@ gcloud compute networks delete scout-spike-vpc -q
 rm -rf "$HOME/scout-spike-probe"
 ```
 
-The APIs enabled in step 1 can stay on, since they cost nothing idle. The worker created nothing in GCP, so there is nothing else to delete.
+The APIs enabled in step 1 can stay on, since they cost nothing idle. The worker created nothing in GCP.
+
+**What the owner must delete after the 2026-12-10 run** (all made by the owner in steps 1 to 7; run the cleanup block above):
+- the Cloud Run service `scout-spike-svc` and its images in Artifact Registry `cloud-run-source-deploy` (`us-central1`), plus that repo if step 4 created it;
+- the DNS record `*.run.app.` and the private zone `scout-spike-run-app` on `orca-poc-vpc`. **Delete these first:** while they exist, every `*.run.app` name resolves to the private VIP for all VMs in `orca-poc-vpc`;
+- the `secretAccessor` binding for `scout-spike-run` on `orca-anthropic-api-key`, then the service account `scout-spike-run`;
+- the firewall policy association `scout-spike-assoc` and the policy `scout-spike-fw-policy`;
+- the NAT `scout-spike-nat`, the router `scout-spike-router`, the subnet `scout-spike-subnet` (Direct VPC IPs can take up to about an hour to be released) and the VPC `scout-spike-vpc`;
+- `$HOME/scout-spike-probe` on the machine where §6 was pasted.
+
+The `roles/run.builder` grant was not made, so there is nothing to remove for it.
 
 ## 6. Probe service: write, verify and deploy in one paste (not committed as code)
 
