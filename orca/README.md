@@ -42,8 +42,8 @@ An automation file:
   "name": "GitHub: PR merged in grokbot-demo (precheck)",
   "bot": "orca-em",
   "enabled": true,
-  "trigger": null,
-  "on": ["github.pr_merged in=tristan-secord/grokbot-demo"],
+  "trigger": "*/10 * * * *",
+  "on": [],
   "precheck": { "command": "cd {{botDir}} && bash bin/next-ticket.sh --project \"Orca Demo\"", "timeoutSeconds": 60 },
   "runsIn": "new",
   "resultsTo": "none",
@@ -56,6 +56,7 @@ An automation file:
 - `name` is the key: the script edits the automation with this name, or creates it.
 - `bot` is a folder under `bots/`.
 - `trigger` is a schedule (preset, cron or RRULE) or `null`. `on` holds `--on` rules as `orca automations create` takes them. An automation has at least one of the two.
+- Orca 1.4.299 runs a `precheck` only before scheduled runs, never before event (`on`) runs. An automation that must skip the model when there is nothing to do needs a `trigger`, not an `on` rule. This is why "GitHub: PR merged in grokbot-demo (precheck)" runs every 10 minutes instead of on the merge event (ENG-54). It keeps its name so the script edits the live automation instead of creating a second one.
 - `{{botDir}}` in a precheck is replaced with the bot's folder on that server.
 - No secrets and no webhook URLs go in these files.
 

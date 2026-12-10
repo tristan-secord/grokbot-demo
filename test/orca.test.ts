@@ -239,6 +239,25 @@ describe("orca/scripts/apply.mjs", () => {
     expect(execFileSync("bash", ["-c", `printf '%s' ${quoted}`], { encoding: "utf8" })).toBe(value);
   });
 
+  it("ENG-54: editing the live PR-merged automation swaps the merge event for the schedule and keeps the precheck", () => {
+    const auto = JSON.parse(readFileSync(path.join(orcaDir, "automations", "github-pr-merged-in-grokbot-demo-precheck.json"), "utf8"));
+    expect(auto.trigger).toBe("*/10 * * * *");
+    expect(auto.on).toEqual([]);
+    expect(auto.precheck.command).toBe('cd {{botDir}} && bash bin/next-ticket.sh --project "Orca Demo"');
+    const saved = { id: "e5f3", rrule: null, on: [{ source: "github", event: "pr_merged" }], precheck: { command: "x", timeoutSeconds: 60 } };
+    const out = execFileSync(
+      "node",
+      ["--input-type=module", "-e", `import { editArgs } from ${JSON.stringify(apply)}; process.stdout.write(JSON.stringify(editArgs(JSON.parse(process.argv[1]), JSON.parse(process.argv[2]), "/bots/em")));`, JSON.stringify(auto), JSON.stringify(saved)],
+      { encoding: "utf8" },
+    );
+    const args: string[] = JSON.parse(out);
+    expect(args.slice(0, 3)).toEqual(["automations", "edit", "e5f3"]);
+    expect(args[args.indexOf("--trigger") + 1]).toBe("*/10 * * * *");
+    expect(args[args.indexOf("--on") + 1]).toBe("none");
+    expect(args[args.indexOf("--precheck") + 1]).toBe('cd /bots/em && bash bin/next-ticket.sh --project "Orca Demo"');
+    expect(args).toContain("--enabled");
+  });
+
   it("writes the bot files and creates the automations, and a second run writes no files", () => {
     const bots = [
       { id: "id-em", name: "Orca EM" },
@@ -270,7 +289,9 @@ describe("orca/scripts/apply.mjs", () => {
     const merged = creates.find((c) => c.includes("GitHub: PR merged in grokbot-demo (precheck)"))!;
     expect(merged).toContain("Orca EM");
     expect(merged[merged.indexOf("--precheck") + 1]).toBe(`cd ${em} && bash bin/next-ticket.sh --project "Orca Demo"`);
-    expect(merged[merged.indexOf("--on") + 1]).toBe("github.pr_merged in=tristan-secord/grokbot-demo");
+    // ENG-54: Orca runs a precheck only before scheduled runs, so this automation is on a schedule, not the merge event.
+    expect(merged[merged.indexOf("--trigger") + 1]).toBe("*/10 * * * *");
+    expect(merged).not.toContain("--on");
     const pickup = creates.find((c) => c.includes("Pick up next Alerts ticket"))!;
     expect(pickup).toContain("--disabled");
     expect(pickup[pickup.indexOf("--trigger") + 1]).toBe("*/30 * * * *");
