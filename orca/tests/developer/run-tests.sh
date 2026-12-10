@@ -9,7 +9,7 @@ fail=0; ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; fail=1; }
 
 spec="$(bash "$root/bin/worker-spec.sh" ENG-36)"; rc=$?
 [[ $rc == 0 ]] && ok "worker-spec exits 0" || bad "worker-spec rc=$rc"
-for needle in "dev/eng-36" "git push -u origin dev/eng-36" "gh pr create --repo tristan-secord/grokbot-demo --base main --head dev/eng-36" "Open questions / answers" "Test plan" "https://linear.app/x/issue/ENG-36" "worker_done" "orca orchestration ask" "Never push to \`main\`" "never run \`gh pr merge\`" "Do not comment on or change the Linear ticket" "Write down how X works."; do
+for needle in "dev/eng-36" "git push -u origin dev/eng-36" "gh pr create --repo tristan-secord/grokbot-demo --base main --head dev/eng-36" "Open questions / answers" "Test plan" "https://linear.app/x/issue/ENG-36" "worker_done" "orca orchestration ask" "Never push to \`main\`" "never run \`gh pr merge\`" "Do not comment on or change the Linear ticket" "Write down how X works." "## Token saving" "more than about 50 lines" "mktemp" "tail -n 30" "no acknowledgement-only messages" "the ticket id, the link and the ask"; do
   [[ "$spec" == *"$needle"* ]] && ok "spec has: $needle" || bad "spec lacks: $needle"
 done
 out="$(ORCA_CLI=/bin/false bash "$root/bin/worker-spec.sh" ENG-36 2>&1)"; rc=$?
