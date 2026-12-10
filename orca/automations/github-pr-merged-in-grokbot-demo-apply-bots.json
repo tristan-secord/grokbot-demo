@@ -1,0 +1,15 @@
+{
+  "name": "GitHub: PR merged in grokbot-demo (apply bots)",
+  "bot": "director-of-engineering",
+  "enabled": true,
+  "trigger": null,
+  "on": [
+    "github.pr_merged in=tristan-secord/grokbot-demo"
+  ],
+  "precheck": null,
+  "runsIn": "new",
+  "resultsTo": "chat",
+  "timezone": "UTC",
+  "missedRunGraceMinutes": 720,
+  "prompt": "A pull request merged in tristan-secord/grokbot-demo. Check whether it touched anything under orca/: gh pr view <number> --repo tristan-secord/grokbot-demo --json files. If it did not, final message only NO_REPLY. If it did, follow SOUL.md section \"Bot definition changes\": in /var/lib/orca/workspace/grokbot-demo make sure you are on main and run git pull --ff-only (stop and tell the owner if it has local changes or cannot fast-forward), run node orca/scripts/apply.mjs --plan and check it matches the PR, then run node orca/scripts/apply.mjs. End with a final message to the owner naming the PR and saying what changed (bots, skills, automations), that nothing changed, or the error."
+}

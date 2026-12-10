@@ -26,6 +26,7 @@ orca/
 | `bots/orca-em` | Orca EM (formerly Alerts EM) | `alerts-em` | project-lead, ticket-breakdown, ticket-dispatch |
 | `bots/developer` | Developer | `developer` | ticket-questions, ticket-work |
 | `bots/reviewer` | Reviewer | `reviewer` | review-loop, review-sweep, review-money-math, review-boundaries, review-tests, review-assumptions |
+| `bots/director-of-engineering` | Director of Engineering | `director-of-engineering` | none (no `bin/` or settings either) |
 
 `definition.json`:
 
@@ -105,6 +106,7 @@ On the VM, with Orca 1.4.299 running headless (`orca serve`), signed in as the p
 
 - On the current server the automations run in an existing folder workspace (`folder:<id>`). That id is different on each host, so the files do not record it, and the script passes no `--workspace`. Not yet checked: which workspace `orca automations create --bot` picks on a fresh server.
 - The prompts still name the Orca EM as "Alerts EM" (for example `bot:Alerts\ EM`), as they do on the live server today. Fixing that is a behavior change for another ticket.
+- The Director of Engineering applies these files: "GitHub: PR merged in grokbot-demo (apply bots)" wakes it on each merge, and when the PR touched `orca/` it pulls `main` in `/var/lib/orca/workspace/grokbot-demo`, runs `apply.mjs --plan`, then `apply.mjs`, and reports to its owner in its chat (`resultsTo: chat`).
 - The Reviewer sweep automation (`Review new PRs (sweep)`, every 15 minutes) is created disabled. Enabling it is the owner's decision.
 - Tests: `npm test` runs `test/orca.test.ts`, which runs `orca/tests/<bot>/run-tests.sh` (needs `bash` and `jq`).
-- After the files change, the script has to be run again by hand. The sync on merge and the nightly drift check described in `AGENTS.md` do not exist yet (`docs/eng-24.md`, section 5.4).
+- The nightly drift check described in `AGENTS.md` does not exist yet (`docs/eng-24.md`, section 5.4). The run on merge is the Director of Engineering automation above, once this is applied; until then, run the script by hand.
