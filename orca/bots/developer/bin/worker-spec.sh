@@ -55,6 +55,16 @@ The ticket decides. If it names a service, edit only that service (\`services/<n
 - Do not edit \`grokbot/\` (bot files) or \`infra/\`.
 - Do not comment on or change the Linear ticket; the Alerts EM does that.
 
+## Token saving
+
+Every turn re-reads the whole chat, so a large output costs tokens for the rest of it.
+
+1. Never let a command print more than about 50 lines into the chat. Redirect output to a temp file outside the repo and your home (\`f="\$(mktemp)"; <command> >"\$f" 2>&1\`), then read only what you need (\`grep\`, \`tail -n 30\`, \`jq\` with a field filter). On failure (for example \`npm test\`), show only the last 30 lines or the failing lines.
+2. Filter \`orca linear\`, \`orca bot\`, \`gh\` and \`terraform\` output to the fields you need (\`--json | jq '<fields>'\`, \`gh ... --json <fields> --jq '<filter>'\`). Do not dump whole issues, PRs, plans or logs.
+3. Do not re-read a file or re-run a command whose result you already have.
+4. Send no acknowledgement-only messages; send a message only when it carries new information.
+5. Keep messages to other agents short: the ticket id, the link and the ask. Point to the ticket or PR instead of pasting its content.
+
 ## When you finish
 
 Send \`worker_done\` exactly once with the injected task and dispatch ids, \`--outcome succeeded\` (or \`failed\` only if you could not do the work at all), and a body with: the PR URL, what changed, the test result, and anything left open.
