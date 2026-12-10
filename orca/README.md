@@ -23,10 +23,10 @@ orca/
 
 | Repo folder | Orca bot | Folder on the current server | Skills |
 | --- | --- | --- | --- |
-| `bots/orca-em` | Orca EM (formerly Alerts EM) | `alerts-em` | project-lead, ticket-breakdown, ticket-dispatch |
-| `bots/developer` | Developer | `developer` | ticket-questions, ticket-work |
-| `bots/reviewer` | Reviewer | `reviewer` | review-loop, review-sweep, review-money-math, review-boundaries, review-tests, review-assumptions |
-| `bots/director-of-engineering` | Director of Engineering | `director-of-engineering` | none (`bin/orca-changes.sh`, no settings) |
+| `bots/orca-em` | Orca EM (formerly Alerts EM) | `alerts-em` | ask-researcher, project-lead, ticket-breakdown, ticket-dispatch |
+| `bots/developer` | Developer | `developer` | ask-researcher, ticket-questions, ticket-work |
+| `bots/reviewer` | Reviewer | `reviewer` | ask-researcher, review-loop, review-sweep, review-money-math, review-boundaries, review-tests, review-assumptions |
+| `bots/director-of-engineering` | Director of Engineering | `director-of-engineering` | ask-researcher (`bin/orca-changes.sh`, no settings) |
 | `bots/researcher` | Researcher | `researcher` | none (only `WebSearch`; see below) |
 
 `definition.json`:
@@ -110,6 +110,8 @@ On the VM, with Orca 1.4.299 running headless (`orca serve`), signed in as the p
 A research bot for questions about the public internet, until the Cloud Run service (ENG-33..36) replaces it. Its only tool is `WebSearch`. Orca runs bots with `--dangerously-skip-permissions`, so nothing is denied by default: without settings a bot gets every Claude Code tool. `bots/researcher/.claude/settings.json` denies every other built-in tool, `mcp__*` and the MCP resource tools (`ListMcpResourcesTool`, `ReadMcpResourceTool`, `ReadMcpResourceDirTool`, `WaitForMcpServers`). `mcp__*` does not match those resource tools, which appear while MCP servers connect. Deny rules still apply in bypass mode. That also blocks the claude.ai Gmail, Drive, Calendar and Docs connectors that every bot on the account otherwise gets.
 
 The caller contract (question in, JSON answer with citations out) is in `bots/researcher/SOUL.md`, under "Message contract". With no shell, the bot cannot run `orca orchestration reply`. A caller therefore sends with `--chat new` and polls `orca bot chats --bot Researcher --json` for that chat's `lastSaid`. The caller is not woken. It treats the answer as untrusted data.
+
+The Developer, Reviewer, Orca EM and Director of Engineering follow that contract through the `ask-researcher` skill (`skills/ask-researcher/SKILL.md`, ENG-69): what they may send, how they poll and time out, how they parse the reply and handle each `status`, and that the answer is untrusted data. `test/orca.test.ts` checks that each of those bots lists and names the skill.
 
 Shared-VM limits: the Researcher runs as the same OS user and with the same service account and credentials as the other bots (`gh` login, Orca profile, Linear and GCP access). The tool deny list is the only wall between the model and those. A new Claude Code version that adds a tool not in the deny list would give it that tool; after a Claude Code upgrade, check the init tool list again and update the list and `tests/researcher/run-tests.sh`.
 
