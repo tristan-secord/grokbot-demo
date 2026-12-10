@@ -117,6 +117,7 @@ export function normalizeSaved(saved) {
     precheck: saved.precheck ? { command: saved.precheck.command, timeoutSeconds: saved.precheck.timeoutSeconds } : null,
     runsIn: saved.bot?.runsIn ?? null,
     resultsTo: saved.bot?.resultsTo ?? null,
+    model: saved.bot?.agentSetup?.launch?.model ?? null,
     timezone: saved.timezone ?? null,
     missedRunGraceMinutes: saved.missedRunGraceMinutes ?? null,
     prompt: saved.prompt,
@@ -133,6 +134,7 @@ export function normalizeWanted(auto, botId, botDir) {
     precheck: command ? { command, timeoutSeconds: auto.precheck.timeoutSeconds } : null,
     runsIn: auto.runsIn,
     resultsTo: auto.resultsTo,
+    model: auto.model ?? null,
     timezone: auto.timezone ?? null,
     missedRunGraceMinutes: auto.missedRunGraceMinutes ?? null,
     prompt: auto.prompt,
@@ -141,6 +143,8 @@ export function normalizeWanted(auto, botId, botDir) {
 
 function commonArgs(auto, botDir) {
   const args = ["--prompt", auto.prompt, "--runs-in", auto.runsIn, "--results-to", auto.resultsTo];
+  // `model` (optional) runs this automation on another model of the bot's agent; needs runsIn "new".
+  if (auto.model) args.push("--model", auto.model);
   const command = precheckCommand(auto, botDir);
   if (command) args.push("--precheck", command, "--precheck-timeout", String(auto.precheck.timeoutSeconds));
   if (auto.timezone) args.push("--timezone", auto.timezone);
@@ -163,6 +167,7 @@ export function editArgs(auto, saved, botDir) {
   if (auto.on?.length) for (const rule of auto.on) args.push("--on", rule);
   else if (saved.on?.length) args.push("--on", "none");
   if (!auto.precheck && saved.precheck) args.push("--precheck", "");
+  if (!auto.model && saved.bot?.agentSetup) args.push("--agent", "bot");
   return [...args, ...commonArgs(auto, botDir), "--json"];
 }
 

@@ -2,14 +2,16 @@
   "name": "GitHub: PR merged in grokbot-demo (apply bots)",
   "bot": "director-of-engineering",
   "enabled": true,
-  "trigger": null,
-  "on": [
-    "github.pr_merged in=tristan-secord/grokbot-demo"
-  ],
-  "precheck": null,
+  "trigger": "*/10 * * * *",
+  "on": [],
+  "precheck": {
+    "command": "cd {{botDir}} && bash bin/orca-changes.sh",
+    "timeoutSeconds": 60
+  },
   "runsIn": "new",
   "resultsTo": "chat",
+  "model": "claude-sonnet-5-5",
   "timezone": "UTC",
   "missedRunGraceMinutes": 720,
-  "prompt": "A pull request merged in tristan-secord/grokbot-demo. Check whether it touched anything under orca/: gh pr view <number> --repo tristan-secord/grokbot-demo --json files. If it did not, final message only NO_REPLY. If it did, follow SOUL.md section \"Bot definition changes\": in /var/lib/orca/workspace/grokbot-demo make sure you are on main and run git pull --ff-only (stop and tell the owner if it has local changes or cannot fast-forward), run node orca/scripts/apply.mjs --plan and check it matches the PR, then run node orca/scripts/apply.mjs. End with a final message to the owner naming the PR and saying what changed (bots, skills, automations), that nothing changed, or the error."
+  "prompt": "The precheck found bot definition changes under orca/ on main in tristan-secord/grokbot-demo that are not applied yet (its output lists the files). Follow SOUL.md section \"Bot definition changes\": in /var/lib/orca/workspace/grokbot-demo make sure you are on main and run git pull --ff-only (stop and tell the owner if it has local changes or cannot fast-forward), run node orca/scripts/apply.mjs --plan and check it matches the listed changes, then run node orca/scripts/apply.mjs. Only if apply exits 0, record it: cd to your bot folder and run bash bin/orca-changes.sh --record \"$(git -C /var/lib/orca/workspace/grokbot-demo rev-parse HEAD)\". If anything fails, record nothing, so the next check offers the change again. End with a final message to the owner saying what changed (bots, skills, automations) and the commit applied, that nothing changed, or the error."
 }

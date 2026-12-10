@@ -321,13 +321,16 @@ describe("orca/scripts/apply.mjs", () => {
     const pickup = creates.find((c) => c.includes("Pick up next Alerts ticket"))!;
     expect(pickup).toContain("--disabled");
     expect(pickup[pickup.indexOf("--trigger") + 1]).toBe("*/30 * * * *");
+    // The Director's apply run is a 10-minute check with a precheck, so a merge that does not touch orca/ starts no model.
+    const doe = path.join(server.profile, "bots", "director-of-engineering");
     const applyBots = creates.find((c) => c.includes("GitHub: PR merged in grokbot-demo (apply bots)"))!;
     expect(applyBots).toContain("Director of Engineering");
-    expect(applyBots[applyBots.indexOf("--on") + 1]).toBe("github.pr_merged in=tristan-secord/grokbot-demo");
-    expect(applyBots).not.toContain("--trigger");
-    expect(applyBots).not.toContain("--precheck");
+    expect(applyBots[applyBots.indexOf("--trigger") + 1]).toBe("*/10 * * * *");
+    expect(applyBots).not.toContain("--on");
+    expect(applyBots[applyBots.indexOf("--precheck") + 1]).toBe(`cd ${doe} && bash bin/orca-changes.sh`);
+    expect(applyBots[applyBots.indexOf("--model") + 1]).toBe("claude-sonnet-5-5");
     expect(applyBots[applyBots.indexOf("--results-to") + 1]).toBe("chat");
-    const doe = path.join(server.profile, "bots", "director-of-engineering");
+    expect(existsSync(path.join(doe, "bin", "orca-changes.sh"))).toBe(true);
     expect(readFileSync(path.join(doe, "SOUL.md"), "utf8")).toBe(readFileSync(path.join(orcaDir, "bots", "director-of-engineering", "SOUL.md"), "utf8"));
     expect(existsSync(path.join(doe, "skills"))).toBe(false);
 
@@ -367,6 +370,29 @@ describe("orca/scripts/apply.mjs", () => {
     expect(creates).toHaveLength(1);
     expect(creates[0]).toContain("Review new PRs (sweep)");
     expect(creates[0]).toContain("--disabled");
+  });
+
+  it("sets, compares and clears an automation's model", () => {
+    const run = (fn: string, ...args: unknown[]) =>
+      JSON.parse(
+        execFileSync(
+          "node",
+          ["--input-type=module", "-e", `import * as m from ${JSON.stringify(apply)}; process.stdout.write(JSON.stringify(m[process.argv[1]](...JSON.parse(process.argv[2]))));`, fn, JSON.stringify(args)],
+          { encoding: "utf8" },
+        ),
+      );
+    const auto = { name: "a", bot: "b", enabled: true, trigger: "hourly", on: [], precheck: null, runsIn: "new", resultsTo: "chat", prompt: "p" };
+    const withModel = { ...auto, model: "claude-sonnet-5-5" };
+    const saved = { id: "x", rrule: "hourly", on: [], precheck: null, enabled: true, prompt: "p", bot: { botId: "id", runsIn: "new", resultsTo: "chat" } };
+    const savedModel = { ...saved, bot: { ...saved.bot, agentSetup: { agent: "claude", launch: { model: "claude-sonnet-5-5" } } } };
+    const create: string[] = run("createArgs", withModel, "B", "/d");
+    expect(create[create.indexOf("--model") + 1]).toBe("claude-sonnet-5-5");
+    expect(run("createArgs", auto, "B", "/d")).not.toContain("--model");
+    expect(run("normalizeSaved", savedModel)).toEqual(run("normalizeWanted", withModel, "id", "/d"));
+    expect(run("normalizeSaved", saved)).not.toEqual(run("normalizeWanted", withModel, "id", "/d"));
+    const clear: string[] = run("editArgs", auto, savedModel, "/d");
+    expect(clear[clear.indexOf("--agent") + 1]).toBe("bot");
+    expect(run("editArgs", auto, saved, "/d")).not.toContain("--agent");
   });
 
   it("stops on an untested Orca version", () => {

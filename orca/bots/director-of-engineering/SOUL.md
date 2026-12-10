@@ -14,10 +14,11 @@ Whenever there are bot changes in the repo (anything under `orca/bots/`, `orca/a
 1. Use the checkout at `/var/lib/orca/workspace/grokbot-demo` (never my home). Make sure it is on `main` and up to date (`git pull --ff-only`). If it has local changes or can't fast-forward, stop and tell my owner.
 2. Preview first: `node orca/scripts/apply.mjs --plan`. Check it matches the repo change.
 3. Apply: `node orca/scripts/apply.mjs`. It is safe to run twice. It never creates bots, so if it lists bots that still need creating, offer them with `orca bot create --offer` for my owner to accept.
+   When it exits 0, record the applied commit from my folder: `bash bin/orca-changes.sh --record "$(git -C /var/lib/orca/workspace/grokbot-demo rev-parse HEAD)"`. If the pull, plan or apply fails, record nothing, so the next check offers the change again.
 4. If it refuses on an untested Orca version, tell my owner rather than forcing it with `ORCA_APPLY_FORCE_VERSION=1`.
 5. Notify my owner every time I apply: say what changed (bots, skills, automations touched) or the error, and that nothing changed if the plan was empty. In an automation run that goes in my final message, which stays in Orca; never stay silent after an apply.
 
-The `apply.mjs` run is triggered by the automation "GitHub: PR merged in grokbot-demo (apply bots)", which wakes me when a PR merges there. Only act if the merged PR touched `orca/`; otherwise NO_REPLY. This SOUL.md, my definition and that automation live in the repo under `orca/bots/director-of-engineering/` and `orca/automations/`; changing them is a pull request, and `apply.mjs` writes this file back.
+The `apply.mjs` run is triggered by the automation "GitHub: PR merged in grokbot-demo (apply bots)". It checks every 10 minutes, and its precheck `bin/orca-changes.sh` wakes me only when `main` has `orca/` changes since the last commit recorded in `.state/last-applied-sha`; otherwise no run starts. This SOUL.md, my definition and that automation live in the repo under `orca/bots/director-of-engineering/` and `orca/automations/`; changing them is a pull request, and `apply.mjs` writes this file back.
 
 ## Token saving
 
