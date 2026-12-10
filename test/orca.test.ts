@@ -34,9 +34,9 @@ const automations: Automation[] = automationFiles.map((f) =>
 );
 
 describe("orca definitions", () => {
-  it("has the three bots from ENG-29", () => {
-    expect(botDirs).toEqual(["developer", "orca-em", "reviewer"]);
-    expect([...definitions.values()].map((d) => d.name).sort()).toEqual(["Developer", "Orca EM", "Reviewer"]);
+  it("has the three bots from ENG-29 and the Director of Engineering", () => {
+    expect(botDirs).toEqual(["developer", "director-of-engineering", "orca-em", "reviewer"]);
+    expect([...definitions.values()].map((d) => d.name).sort()).toEqual(["Developer", "Director of Engineering", "Orca EM", "Reviewer"]);
   });
 
   it("gives every bot a SOUL.md and only skills that exist", () => {
@@ -230,6 +230,7 @@ describe("orca/scripts/apply.mjs", () => {
     expect(out).toContain("orca bot create --offer --name 'Orca EM' --agent 'claude' --purpose 'You own `services/alerts`");
     expect(out).toContain("--name 'Developer'");
     expect(out).toContain("--name 'Reviewer'");
+    expect(out).toContain("--name 'Director of Engineering'");
     expect(server.calls().some((c) => c[1] === "create" || c[1] === "edit")).toBe(false);
     expect(readdirSync(path.join(server.profile, "bots"))).toEqual([]);
   });
@@ -237,7 +238,7 @@ describe("orca/scripts/apply.mjs", () => {
   it("prints bot create commands that pass the name and purpose through a shell unchanged", () => {
     const { out } = fakeServer({ bots: [], automations: [] }).run();
     const lines = out.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("orca bot create "));
-    expect(lines).toHaveLength(3);
+    expect(lines).toHaveLength(definitions.size);
     let withBackticks = 0;
     for (const [dir, def] of definitions) {
       const line = lines.find((l) => l.includes(`--name '${def.name}'`))!;
@@ -287,9 +288,10 @@ describe("orca/scripts/apply.mjs", () => {
       { id: "id-em", name: "Orca EM" },
       { id: "id-dev", name: "Developer" },
       { id: "id-rev", name: "Reviewer" },
+      { id: "id-doe", name: "Director of Engineering" },
     ];
     const server = fakeServer({ bots, automations: [] });
-    for (const [folder, id] of [["alerts-em", "id-em"], ["developer", "id-dev"], ["reviewer", "id-rev"]]) {
+    for (const [folder, id] of [["alerts-em", "id-em"], ["developer", "id-dev"], ["reviewer", "id-rev"], ["director-of-engineering", "id-doe"]]) {
       mkdirSync(path.join(server.profile, "bots", folder as string));
       writeFileSync(path.join(server.profile, "bots", folder as string, "bot.json"), JSON.stringify({ id }));
     }
@@ -319,6 +321,18 @@ describe("orca/scripts/apply.mjs", () => {
     const pickup = creates.find((c) => c.includes("Pick up next Alerts ticket"))!;
     expect(pickup).toContain("--disabled");
     expect(pickup[pickup.indexOf("--trigger") + 1]).toBe("*/30 * * * *");
+    // The Director's apply run is a 10-minute check with a precheck, so a merge that does not touch orca/ starts no model.
+    const doe = path.join(server.profile, "bots", "director-of-engineering");
+    const applyBots = creates.find((c) => c.includes("GitHub: PR merged in grokbot-demo (apply bots)"))!;
+    expect(applyBots).toContain("Director of Engineering");
+    expect(applyBots[applyBots.indexOf("--trigger") + 1]).toBe("*/10 * * * *");
+    expect(applyBots).not.toContain("--on");
+    expect(applyBots[applyBots.indexOf("--precheck") + 1]).toBe(`cd ${doe} && bash bin/orca-changes.sh`);
+    expect(applyBots[applyBots.indexOf("--model") + 1]).toBe("claude-sonnet-5-5");
+    expect(applyBots[applyBots.indexOf("--results-to") + 1]).toBe("chat");
+    expect(existsSync(path.join(doe, "bin", "orca-changes.sh"))).toBe(true);
+    expect(readFileSync(path.join(doe, "SOUL.md"), "utf8")).toBe(readFileSync(path.join(orcaDir, "bots", "director-of-engineering", "SOUL.md"), "utf8"));
+    expect(existsSync(path.join(doe, "skills"))).toBe(false);
 
     const second = server.run();
     expect(second.code).toBe(0);
@@ -356,6 +370,29 @@ describe("orca/scripts/apply.mjs", () => {
     expect(creates).toHaveLength(1);
     expect(creates[0]).toContain("Review new PRs (sweep)");
     expect(creates[0]).toContain("--disabled");
+  });
+
+  it("sets, compares and clears an automation's model", () => {
+    const run = (fn: string, ...args: unknown[]) =>
+      JSON.parse(
+        execFileSync(
+          "node",
+          ["--input-type=module", "-e", `import * as m from ${JSON.stringify(apply)}; process.stdout.write(JSON.stringify(m[process.argv[1]](...JSON.parse(process.argv[2]))));`, fn, JSON.stringify(args)],
+          { encoding: "utf8" },
+        ),
+      );
+    const auto = { name: "a", bot: "b", enabled: true, trigger: "hourly", on: [], precheck: null, runsIn: "new", resultsTo: "chat", prompt: "p" };
+    const withModel = { ...auto, model: "claude-sonnet-5-5" };
+    const saved = { id: "x", rrule: "hourly", on: [], precheck: null, enabled: true, prompt: "p", bot: { botId: "id", runsIn: "new", resultsTo: "chat" } };
+    const savedModel = { ...saved, bot: { ...saved.bot, agentSetup: { agent: "claude", launch: { model: "claude-sonnet-5-5" } } } };
+    const create: string[] = run("createArgs", withModel, "B", "/d");
+    expect(create[create.indexOf("--model") + 1]).toBe("claude-sonnet-5-5");
+    expect(run("createArgs", auto, "B", "/d")).not.toContain("--model");
+    expect(run("normalizeSaved", savedModel)).toEqual(run("normalizeWanted", withModel, "id", "/d"));
+    expect(run("normalizeSaved", saved)).not.toEqual(run("normalizeWanted", withModel, "id", "/d"));
+    const clear: string[] = run("editArgs", auto, savedModel, "/d");
+    expect(clear[clear.indexOf("--agent") + 1]).toBe("bot");
+    expect(run("editArgs", auto, saved, "/d")).not.toContain("--agent");
   });
 
   it("stops on an untested Orca version", () => {

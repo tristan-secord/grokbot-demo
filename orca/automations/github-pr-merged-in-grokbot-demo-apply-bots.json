@@ -1,0 +1,17 @@
+{
+  "name": "GitHub: PR merged in grokbot-demo (apply bots)",
+  "bot": "director-of-engineering",
+  "enabled": true,
+  "trigger": "*/10 * * * *",
+  "on": [],
+  "precheck": {
+    "command": "cd {{botDir}} && bash bin/orca-changes.sh",
+    "timeoutSeconds": 60
+  },
+  "runsIn": "new",
+  "resultsTo": "chat",
+  "model": "claude-sonnet-5-5",
+  "timezone": "UTC",
+  "missedRunGraceMinutes": 720,
+  "prompt": "The precheck found bot definition changes under orca/ on main in tristan-secord/grokbot-demo that are not applied yet (its output lists the files). Follow SOUL.md section \"Bot definition changes\": in /var/lib/orca/workspace/grokbot-demo make sure you are on main and run git pull --ff-only (stop and tell the owner if it has local changes or cannot fast-forward), run node orca/scripts/apply.mjs --plan and check it matches the listed changes, then run node orca/scripts/apply.mjs. Only if apply exits 0, record it: cd to your bot folder and run bash bin/orca-changes.sh --record \"$(git -C /var/lib/orca/workspace/grokbot-demo rev-parse HEAD)\". If anything fails, record nothing, so the next check offers the change again. End with a final message to the owner saying what changed (bots, skills, automations) and the commit applied, that nothing changed, or the error."
+}
