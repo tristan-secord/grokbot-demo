@@ -187,14 +187,23 @@ SA=scout-spike-run@$P.iam.gserviceaccount.com
 gcloud secrets add-iam-policy-binding orca-anthropic-api-key --member=serviceAccount:$SA \
   --role=roles/secretmanager.secretAccessor
 
-# 4. Probe source (§6) into a temp dir, then deploy: internal ingress, IAM auth, all egress via the VPC
-D=$(mktemp -d); # write $D/package.json and $D/server.mjs from §6
+# 4. First paste the §6 block (it sets $D and writes the probe files). Then deploy: internal ingress,
+#    IAM auth, all egress via the VPC. $D has a Dockerfile, so this is a Docker build, not a buildpack.
 gcloud run deploy scout-spike-svc --source=$D --region=$R --service-account=$SA \
   --ingress=internal --no-allow-unauthenticated \
   --network=scout-spike-vpc --subnet=scout-spike-subnet --vpc-egress=all-traffic \
   --set-secrets=ANTHROPIC_API_KEY=orca-anthropic-api-key:latest \
   --timeout=3600 --cpu=1 --memory=512Mi --max-instances=1
 #   (--source creates the Artifact Registry repo "cloud-run-source-deploy" if missing; see cleanup)
+#   If it prints "Build failed; check build logs", read the failure (latest build, or put in the id it printed):
+#     B=$(gcloud builds list --region=$R --limit=1 --format='value(id)')
+#     gcloud builds log $B --region=$R | tail -30
+#   If the log shows PERMISSION_DENIED for <number>-compute@developer.gserviceaccount.com (the default build
+#   SA on newer projects: it cannot write logs or push to Artifact Registry), grant it the Cloud Run Builder role
+#   (removed in cleanup), then run the same deploy command again:
+#     PN=$(gcloud projects describe $P --format='value(projectNumber)')
+#     gcloud projects add-iam-policy-binding $P --member=serviceAccount:$PN-compute@developer.gserviceaccount.com \
+#       --role=roles/run.builder --condition=None
 URL=$(gcloud run services describe scout-spike-svc --region=$R --format='value(status.url)'); echo $URL
 
 # 5. Expect 403 or 404 from your workstation: ingress=internal rejects the internet
@@ -235,6 +244,8 @@ gcloud dns record-sets delete '*.run.app.' --zone=scout-spike-run-app --type=A -
 gcloud dns managed-zones delete scout-spike-run-app -q
 gcloud secrets remove-iam-policy-binding orca-anthropic-api-key --member=serviceAccount:scout-spike-run@$P.iam.gserviceaccount.com \
   --role=roles/secretmanager.secretAccessor
+# only if you granted run.builder in step 4:
+#   gcloud projects remove-iam-policy-binding $P --member=serviceAccount:$(gcloud projects describe $P --format='value(projectNumber)')-compute@developer.gserviceaccount.com --role=roles/run.builder
 gcloud iam service-accounts delete scout-spike-run@$P.iam.gserviceaccount.com -q
 gcloud compute network-firewall-policies associations delete --firewall-policy=scout-spike-fw-policy --name=scout-spike-assoc --global-firewall-policy
 gcloud compute network-firewall-policies delete scout-spike-fw-policy --global -q
@@ -246,17 +257,44 @@ gcloud compute networks delete scout-spike-vpc -q
 
 The APIs enabled in step 1 can stay on, since they cost nothing idle. The worker created nothing in GCP, so there is nothing else to delete.
 
-## 6. Probe service (paste into `$D`; not committed as code)
+## 6. Probe service (written by one paste; not committed as code)
 
-`package.json`:
+Paste this whole block into the same shell as §5 **before step 4**. It writes four files into a new temp dir `$D`. A `Dockerfile` is included, so `gcloud run deploy --source` builds with Docker (`node:22-slim`) instead of Google's Node.js buildpack, and no buildpack detection (Node version, lockfile, start script) is involved. `package.json` and `package-lock.json` are there so the buildpack would also work if the `Dockerfile` were removed. There are no dependencies.
 
-```json
-{ "name": "scout-spike-probe", "type": "module", "engines": { "node": "22" }, "scripts": { "start": "node server.mjs" } }
-```
-
-`server.mjs` (Node 22, no dependencies; the model is set by the `MODEL` env var):
-
-```js
+```sh
+D=$(mktemp -d)
+cat > "$D/Dockerfile" <<'SPIKE_EOF'
+FROM node:22-slim
+WORKDIR /app
+COPY package.json server.mjs ./
+ENV NODE_ENV=production
+USER node
+CMD ["node", "server.mjs"]
+SPIKE_EOF
+cat > "$D/.gcloudignore" <<'SPIKE_EOF'
+.gcloudignore
+SPIKE_EOF
+cat > "$D/package.json" <<'SPIKE_EOF'
+{ "name": "scout-spike-probe", "version": "1.0.0", "private": true, "type": "module", "main": "server.mjs", "engines": { "node": ">=22" }, "scripts": { "start": "node server.mjs" } }
+SPIKE_EOF
+cat > "$D/package-lock.json" <<'SPIKE_EOF'
+{
+  "name": "scout-spike-probe",
+  "version": "1.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "scout-spike-probe",
+      "version": "1.0.0",
+      "engines": {
+        "node": ">=22"
+      }
+    }
+  }
+}
+SPIKE_EOF
+cat > "$D/server.mjs" <<'SPIKE_EOF'
 import http from 'node:http';
 const KEY = process.env.ANTHROPIC_API_KEY;
 const MODEL = process.env.MODEL ?? 'claude-sonnet-5-5';
@@ -301,7 +339,11 @@ http.createServer(async (req, res) => {
   else out = { ok: true };
   res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out));
 }).listen(process.env.PORT ?? 8080);
+SPIKE_EOF
+ls -a "$D"; node --check "$D/server.mjs" 2>/dev/null && echo "server.mjs syntax ok (if node is installed)"
 ```
+
+The service listens on `$PORT` (Cloud Run sets 8080). The model is set by the `MODEL` env var, default `claude-sonnet-5-5`. Each `/ask` is capped at 2 searches, 2 fetches and 4,000 tokens per fetched page.
 
 What to expect from `/egress`:
 - `api.anthropic.com/v1/models` returns `401`. That is the pass: it was reached without a key.
