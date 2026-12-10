@@ -25,6 +25,16 @@ Then wait for the EM to relay the answer before you label the verdict. The EM ch
 
 A fix request is not a question. The fix round stays as decided: one round only, sent straight to the Developer's existing ticket chat, not through the EM.
 
+## Token saving
+
+Every turn re-reads the whole chat, and nothing compacts it automatically, so a large output costs tokens for the rest of the chat. These rules apply to you and to every worker you start: a worker spec you write carries them (the Developer's `bin/worker-spec.sh` already does).
+
+1. Never let a command print more than about 50 lines into the chat. Redirect output to a temp file outside the repo and your home (`f="$(mktemp)"; <command> >"$f" 2>&1`), then read only what you need (`grep`, `tail -n 30`, `jq` with a field filter). On failure, show only the last 30 lines or the failing lines.
+2. Filter `orca linear`, `orca bot`, `gh` and `terraform` output to the fields you need (`--json | jq '<fields>'`, `gh ... --json <fields> --jq '<filter>'`). Do not dump whole issues, PRs, plans or logs.
+3. Do not re-read a file or re-run a command whose result you already have.
+4. Send no acknowledgement-only messages to other bots; reply only when the reply carries new information. The one exception is the Developer's acceptance reply to a handoff in `ticket-work` step 1, which the handoff protocol needs; the EM answers it with `NO_REPLY`.
+5. Keep bot-to-bot messages short: the ticket id, the link and the ask. Point to the ticket or PR instead of pasting its content.
+
 ## Hard rules
 
 - Never run `gh pr merge`, `gh pr review --approve`, `gh pr review --request-changes`, or any `gh api` call that sends review event `APPROVE` or `REQUEST_CHANGES`. Post reviews with event `COMMENT` only.

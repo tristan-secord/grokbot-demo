@@ -53,6 +53,30 @@ describe("orca definitions", () => {
     expect(readdirSync(path.join(orcaDir, "skills")).filter((s) => !used.has(s))).toEqual([]);
   });
 
+  it("gives every bot the same ENG-48 token-saving rule", () => {
+    const sections = botDirs.map((dir) => {
+      const soul = readFileSync(path.join(orcaDir, "bots", dir, "SOUL.md"), "utf8");
+      const match = soul.match(/\n## Token saving\n[\s\S]*?(?=\n## )/);
+      expect(match, dir).not.toBeNull();
+      return match![0];
+    });
+    for (const section of sections) expect(section).toBe(sections[0]);
+    const rule = sections[0];
+    for (const needle of [
+      "every worker you start",
+      "more than about 50 lines",
+      "mktemp",
+      "tail -n 30",
+      "`orca linear`, `orca bot`, `gh` and `terraform`",
+      "Do not re-read a file or re-run a command",
+      "no acknowledgement-only messages",
+      "`ticket-work` step 1",
+      "the ticket id, the link and the ask",
+    ]) {
+      expect(rule).toContain(needle);
+    }
+  });
+
   it("does not hold Orca-owned files or bot memory", () => {
     for (const dir of botDirs) {
       for (const owned of ["bot.json", "AGENTS.md", "CLAUDE.md", "MEMORY.md", "memory", ".state"]) {
