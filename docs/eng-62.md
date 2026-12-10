@@ -32,7 +32,14 @@ timeout 8 curl -sS -o /dev/null -w '%{http_code}\n' https://x-uc.a.run.app/     
 timeout 8 curl -sS -D - -o /dev/null --resolve x-uc.a.run.app:443:199.36.153.8 https://x-uc.a.run.app/ | head -1  # -> HTTP/2 404
 ```
 
-**Not run yet:** no Messages API call was made before the owner answered. The owner has since approved using the existing secret `orca-anthropic-api-key` (read into a shell variable only, never on disk) with a total spend cap of 0.50 USD, and will run §5. The measured Q1 to Q3 results will be added here when the owner's output comes back.
+**Not run yet:** no Messages API call has been made. The owner approved using the existing secret `orca-anthropic-api-key` (read into a shell variable only, never on disk) with a total spend cap of 0.50 USD. On 2026-12-10 the read failed:
+
+```sh
+gcloud secrets versions access latest --secret=orca-anthropic-api-key --project=spaces-poc-513618 >/dev/null
+# ERROR: FAILED_PRECONDITION: Secret Version [projects/549752650942/secrets/orca-anthropic-api-key/versions/2] is in DISABLED state.
+```
+
+The worker did not try older versions, because a disabled latest version looks deliberate (for example a revoked key). **Owner action:** enable a valid version, or add a new one (`gcloud secrets versions add orca-anthropic-api-key --data-file=-`), before §5. Otherwise `--set-secrets=ANTHROPIC_API_KEY=orca-anthropic-api-key:latest` in step 4 fails the same way. The measured Q1 to Q3 results will be added here when the owner's §5 output comes back.
 
 ## 1. Q1: Can Cloud Run reach only `api.anthropic.com` (plus Secret Manager)?
 
@@ -169,6 +176,9 @@ gcloud compute network-firewall-policies rules create 65000 --firewall-policy=sc
   --direction=EGRESS --action=deny --layer4-configs=all --dest-ip-ranges=0.0.0.0/0
 gcloud compute network-firewall-policies associations create --firewall-policy=scout-spike-fw-policy \
   --network=scout-spike-vpc --name=scout-spike-assoc --global-firewall-policy
+
+# 0. Check the key secret's latest version is ENABLED (on 2026-12-10 version 2 was DISABLED; see §0)
+gcloud secrets versions describe latest --secret=orca-anthropic-api-key --format='value(name,state)'
 
 # 3. Runtime SA, with read access to the existing key secret orca-anthropic-api-key (owner-approved
 #    for this spike; spend cap 0.50 USD in total). No new secret and no key copy; the binding is removed in cleanup.
