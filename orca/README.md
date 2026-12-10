@@ -23,9 +23,9 @@ orca/
 
 | Repo folder | Orca bot | Folder on the current server | Skills |
 | --- | --- | --- | --- |
-| `bots/orca-em` | Orca EM (formerly Alerts EM) | `alerts-em` | ask-researcher, project-lead, ticket-breakdown, ticket-dispatch |
-| `bots/developer` | Developer | `developer` | ask-researcher, ticket-questions, ticket-work |
-| `bots/reviewer` | Reviewer | `reviewer` | ask-researcher, review-loop, review-sweep, review-money-math, review-boundaries, review-tests, review-assumptions |
+| `bots/orca-em` | Orca EM (formerly Alerts EM) | `alerts-em` | ask-researcher, escalation, project-lead, ticket-breakdown, ticket-dispatch |
+| `bots/developer` | Developer | `developer` | ask-researcher, escalation, ticket-questions, ticket-work |
+| `bots/reviewer` | Reviewer | `reviewer` | ask-researcher, escalation, review-loop, review-sweep, review-money-math, review-boundaries, review-tests, review-assumptions |
 | `bots/director-of-engineering` | Director of Engineering | `director-of-engineering` | ask-researcher (`bin/orca-changes.sh`, no settings) |
 | `bots/researcher` | Researcher | `researcher` | none (only `WebSearch`; see below) |
 

@@ -2,5 +2,5 @@
   "name": "Reviewer",
   "serverFolder": "reviewer",
   "agent": "claude",
-  "skills": ["ask-researcher", "review-assumptions", "review-boundaries", "review-loop", "review-money-math", "review-sweep", "review-tests"]
+  "skills": ["ask-researcher", "escalation", "review-assumptions", "review-boundaries", "review-loop", "review-money-math", "review-sweep", "review-tests"]
 }
