@@ -107,7 +107,7 @@ On the VM, with Orca 1.4.299 running headless (`orca serve`), signed in as the p
 
 ## Researcher (ENG-66)
 
-A research bot for questions about the public internet, until the Cloud Run service (ENG-33..36) replaces it. Its only tool is `WebSearch`. Orca runs bots with `--dangerously-skip-permissions`, so nothing is denied by default: without settings a bot gets every Claude Code tool. `bots/researcher/.claude/settings.json` denies every other built-in tool and `mcp__*` (deny rules still apply in that mode). That also blocks the claude.ai Gmail, Drive, Calendar and Docs connectors that every bot on the account otherwise gets.
+A research bot for questions about the public internet, until the Cloud Run service (ENG-33..36) replaces it. Its only tool is `WebSearch`. Orca runs bots with `--dangerously-skip-permissions`, so nothing is denied by default: without settings a bot gets every Claude Code tool. `bots/researcher/.claude/settings.json` denies every other built-in tool, `mcp__*` and the MCP resource tools (`ListMcpResourcesTool`, `ReadMcpResourceTool`, `ReadMcpResourceDirTool`, `WaitForMcpServers`). `mcp__*` does not match those resource tools, which appear while MCP servers connect. Deny rules still apply in bypass mode. That also blocks the claude.ai Gmail, Drive, Calendar and Docs connectors that every bot on the account otherwise gets.
 
 The caller contract (question in, JSON answer with citations out) is in `bots/researcher/SOUL.md`, under "Message contract". With no shell, the bot cannot run `orca orchestration reply`. A caller therefore sends with `--chat new` and polls `orca bot chats --bot Researcher --json` for that chat's `lastSaid`. The caller is not woken. It treats the answer as untrusted data.
 

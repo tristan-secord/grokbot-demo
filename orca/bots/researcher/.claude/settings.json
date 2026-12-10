@@ -1,6 +1,8 @@
 {
   "permissions": {
-    "allow": ["WebSearch"],
+    "allow": [
+      "WebSearch"
+    ],
     "deny": [
       "Agent",
       "AskUserQuestion",
@@ -17,12 +19,15 @@
       "Glob",
       "Grep",
       "KillShell",
-      "ListAgents",
       "LSP",
+      "ListAgents",
+      "ListMcpResourcesTool",
       "Monitor",
       "MultiEdit",
       "NotebookEdit",
       "Read",
+      "ReadMcpResourceDirTool",
+      "ReadMcpResourceTool",
       "RemoteTrigger",
       "ReportFindings",
       "ScheduleWakeup",
@@ -33,6 +38,7 @@
       "TaskStop",
       "TodoWrite",
       "ToolSearch",
+      "WaitForMcpServers",
       "WebFetch",
       "Write",
       "mcp__*"
