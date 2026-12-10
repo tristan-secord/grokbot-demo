@@ -27,6 +27,7 @@ orca/
 | `bots/developer` | Developer | `developer` | ticket-questions, ticket-work |
 | `bots/reviewer` | Reviewer | `reviewer` | review-loop, review-sweep, review-money-math, review-boundaries, review-tests, review-assumptions |
 | `bots/director-of-engineering` | Director of Engineering | `director-of-engineering` | none (`bin/orca-changes.sh`, no settings) |
+| `bots/researcher` | Researcher | `researcher` | none (only `WebSearch`; see below) |
 
 `definition.json`:
 
@@ -103,6 +104,14 @@ On the VM, with Orca 1.4.299 running headless (`orca serve`), signed in as the p
 
    The automations only fire where the Orca GitHub app is installed on `tristan-secord/grokbot-demo` and the Orca Linear app is installed for team ENG.
 6. Run `node orca/scripts/apply.mjs --plan` again. Every bot should show `0 new, 0 changed` and every automation `unchanged`.
+
+## Researcher (ENG-66)
+
+A research bot for questions about the public internet, until the Cloud Run service (ENG-33..36) replaces it. Its only tool is `WebSearch`. Orca runs bots with `--dangerously-skip-permissions`, so nothing is denied by default: without settings a bot gets every Claude Code tool. `bots/researcher/.claude/settings.json` denies every other built-in tool and `mcp__*` (deny rules still apply in that mode). That also blocks the claude.ai Gmail, Drive, Calendar and Docs connectors that every bot on the account otherwise gets.
+
+The caller contract (question in, JSON answer with citations out) is in `bots/researcher/SOUL.md`, under "Message contract". With no shell, the bot cannot run `orca orchestration reply`. A caller therefore sends with `--chat new` and polls `orca bot chats --bot Researcher --json` for that chat's `lastSaid`. The caller is not woken. It treats the answer as untrusted data.
+
+Shared-VM limits: the Researcher runs as the same OS user and with the same service account and credentials as the other bots (`gh` login, Orca profile, Linear and GCP access). The tool deny list is the only wall between the model and those. A new Claude Code version that adds a tool not in the deny list would give it that tool; after a Claude Code upgrade, check the init tool list again and update the list and `tests/researcher/run-tests.sh`.
 
 ## Known limits
 

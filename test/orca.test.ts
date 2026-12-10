@@ -28,15 +28,22 @@ const botDirs = readdirSync(path.join(orcaDir, "bots")).sort();
 const definitions = new Map<string, Definition>(
   botDirs.map((dir) => [dir, JSON.parse(readFileSync(path.join(orcaDir, "bots", dir, "definition.json"), "utf8"))]),
 );
+// A bot whose settings deny the whole Bash tool has no shell (the Researcher, ENG-66).
+function deniesBash(dir: string): boolean {
+  const file = path.join(orcaDir, "bots", dir, ".claude", "settings.json");
+  if (!existsSync(file)) return false;
+  const deny: string[] = JSON.parse(readFileSync(file, "utf8")).permissions?.deny ?? [];
+  return deny.includes("Bash");
+}
 const automationFiles = readdirSync(path.join(orcaDir, "automations")).filter((f) => f.endsWith(".json"));
 const automations: Automation[] = automationFiles.map((f) =>
   JSON.parse(readFileSync(path.join(orcaDir, "automations", f), "utf8")),
 );
 
 describe("orca definitions", () => {
-  it("has the three bots from ENG-29 and the Director of Engineering", () => {
-    expect(botDirs).toEqual(["developer", "director-of-engineering", "orca-em", "reviewer"]);
-    expect([...definitions.values()].map((d) => d.name).sort()).toEqual(["Developer", "Director of Engineering", "Orca EM", "Reviewer"]);
+  it("has the three bots from ENG-29, the Director of Engineering and the Researcher (ENG-66)", () => {
+    expect(botDirs).toEqual(["developer", "director-of-engineering", "orca-em", "researcher", "reviewer"]);
+    expect([...definitions.values()].map((d) => d.name).sort()).toEqual(["Developer", "Director of Engineering", "Orca EM", "Researcher", "Reviewer"]);
   });
 
   it("gives every bot a SOUL.md and only skills that exist", () => {
@@ -53,8 +60,10 @@ describe("orca definitions", () => {
     expect(readdirSync(path.join(orcaDir, "skills")).filter((s) => !used.has(s))).toEqual([]);
   });
 
-  it("gives every bot the same ENG-48 token-saving rule", () => {
-    const sections = botDirs.map((dir) => {
+  it("gives every bot with a shell the same ENG-48 token-saving rule", () => {
+    const shellBots = botDirs.filter((dir) => !deniesBash(dir));
+    expect(shellBots).toEqual(["developer", "director-of-engineering", "orca-em", "reviewer"]);
+    const sections = shellBots.map((dir) => {
       const soul = readFileSync(path.join(orcaDir, "bots", dir, "SOUL.md"), "utf8");
       const match = soul.match(/\n## Token saving\n[\s\S]*?(?=\n## )/);
       expect(match, dir).not.toBeNull();
