@@ -61,10 +61,13 @@ out="$(nt --only ENG-41 --claim 2>&1)"; rc=$?; [[ $rc == 1 && "$out" == *finishe
 rm -rf "$st"; st="$(mktemp -d)"; export ALERTS_EM_STATE_DIR="$st"
 
 # --- handoff brief
-brief="$(bash "$root/bin/handoff-brief.sh" ENG-36)"; rc=$?
+brief="$(bash "$root/bin/handoff-brief.sh" ENG-36 chat_em_trigger_1)"; rc=$?
 [[ $rc == 0 && "$brief" == *"dev/eng-36"* && "$brief" == *"ticket-work"* && "$brief" == *"Never change the Linear ticket"* && "$brief" == *"Never merge"* ]] && ok "handoff-brief writes the Developer handoff" || bad "brief rc=$rc"
 [[ "$brief" == *"Questions: send all open questions about this ticket to me in one message"* && "$brief" == *"--to \"bot:Orca EM\" --type question --subject 'ENG-36 questions'"* ]] && ok "handoff-brief tells the Developer to send questions to the EM" || bad "brief routing line missing"
 [[ "$brief" != *"ask your owner"* ]] && ok "handoff-brief does not tell the Developer to ask the owner" || bad "brief still says ask your owner"
+[[ "$brief" == *'EM chat for ENG-36: `chat_em_trigger_1`'* && "$brief" == *"--subject 'ENG-36 questions' --chat chat_em_trigger_1"* && "$brief" == *"--type handoff --chat chat_em_trigger_1"* ]] && ok "handoff-brief carries the EM trigger chat id for questions and forwarded answers (ENG-70)" || bad "brief EM chat id missing"
+out="$(bash "$root/bin/handoff-brief.sh" ENG-36 2>&1)"; rc=$?
+[[ $rc == 2 && "$out" == *"missing the EM chat id"* ]] && ok "handoff-brief refuses without the EM chat id" || bad "brief without chat id rc=$rc"
 [[ "$brief" == *"This chat is the ticket's room until its pull request is merged or closed"* && "$brief" == *"come to this chat (its existing chat id), never to a new chat"* ]] && ok "handoff-brief says the chat stays open and follow-ups use its existing chat id" || bad "brief existing-chat rule missing"
 
 # --- ENG-54: the PR-merged automation's own precheck command skips the run when there is nothing to do

@@ -2,5 +2,5 @@
   "name": "Developer",
   "serverFolder": "developer",
   "agent": "claude",
-  "skills": ["ask-researcher", "ticket-questions", "ticket-work"]
+  "skills": ["ask-researcher", "escalation", "ticket-questions", "ticket-work"]
 }
