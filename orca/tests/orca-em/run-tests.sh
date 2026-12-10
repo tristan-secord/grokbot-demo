@@ -67,6 +67,26 @@ brief="$(bash "$root/bin/handoff-brief.sh" ENG-36)"; rc=$?
 [[ "$brief" != *"ask your owner"* ]] && ok "handoff-brief does not tell the Developer to ask the owner" || bad "brief still says ask your owner"
 [[ "$brief" == *"This chat is the ticket's room until its pull request is merged or closed"* && "$brief" == *"come to this chat (its existing chat id), never to a new chat"* ]] && ok "handoff-brief says the chat stays open and follow-ups use its existing chat id" || bad "brief existing-chat rule missing"
 
+# --- ENG-54: the PR-merged automation's own precheck command skips the run when there is nothing to do
+pc="$(jq -r '.precheck.command' "$t/../../automations/github-pr-merged-in-grokbot-demo-precheck.json")"; pc="${pc//\{\{botDir\}\}/$root}"
+pre() { bash -c "$pc"; }
+rm -rf "$st"; st="$(mktemp -d)"; export ALERTS_EM_STATE_DIR="$st"
+nt --claim --all >/dev/null   # ENG-35..37 in flight: the cap of 3 is full
+export FAKE_MERGED="orca-poc/smaller-vm-schedule"   # a merge that is not a dispatched ticket
+out="$(pre 2>/dev/null)"; rc=$?
+[[ $rc == 1 && -z "$out" ]] && ok "merge with nothing to close out or hand over (cap full): precheck exits 1, no model run" || bad "nothing-to-do merge rc=$rc out=$out"
+[[ "$(ls "$st" | paste -sd' ' -)" == "dispatched-ENG-35 dispatched-ENG-36 dispatched-ENG-37" ]] && ok "that precheck changes no claim" || bad "precheck changed state: $(ls "$st")"
+export FAKE_MERGED="dev/eng-36"
+out="$(pre 2>/dev/null)"; rc=$?
+[[ $rc == 0 && "$out" == TIDY$'\t'ENG-36* ]] && ok "merge of a dispatched ticket's PR: precheck exits 0 (close it out)" || bad "close-out merge rc=$rc out=$out"
+unset FAKE_MERGED
+rm -rf "$st"; st="$(mktemp -d)"; export ALERTS_EM_STATE_DIR="$st"
+out="$(READY_STATES=Nope pre 2>/dev/null)"; rc=$?
+[[ $rc == 1 && -z "$out" ]] && ok "merge with free slots but no ready ticket: precheck exits 1, no model run" || bad "no-ready merge rc=$rc out=$out"
+out="$(pre)"; rc=$?
+[[ $rc == 0 && "$(ids <<<"$out")" == "ENG-35" ]] && ok "merge with a ready ticket and a free slot: precheck exits 0 (hand it over)" || bad "hand-over merge rc=$rc out=$out"
+rm -rf "$st"; st="$(mktemp -d)"; export ALERTS_EM_STATE_DIR="$st"
+
 out="$(ORCA_CLI=/bin/false nt 2>&1)"; rc=$?
 [[ $rc == 2 ]] && ok "Linear failure exits 2 (automation skips)" || bad "error path rc=$rc"
 
