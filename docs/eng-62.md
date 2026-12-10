@@ -32,7 +32,7 @@ timeout 8 curl -sS -o /dev/null -w '%{http_code}\n' https://x-uc.a.run.app/     
 timeout 8 curl -sS -D - -o /dev/null --resolve x-uc.a.run.app:443:199.36.153.8 https://x-uc.a.run.app/ | head -1  # -> HTTP/2 404
 ```
 
-**Not run:** no Messages API call was made. The only key on this VM is the secret `orca-anthropic-api-key`, which belongs to the Orca container, and no one approved using it for this spike (asked via the EM; see the PR). Q3 measurements are therefore part of the owner's run in §5.
+**Not run yet:** no Messages API call was made before the owner answered. The owner has since approved using the existing secret `orca-anthropic-api-key` (read into a shell variable only, never on disk) with a total spend cap of 0.50 USD, and will run §5. The measured Q1 to Q3 results will be added here when the owner's output comes back.
 
 ## 1. Q1: Can Cloud Run reach only `api.anthropic.com` (plus Secret Manager)?
 
@@ -80,7 +80,7 @@ What the docs require, and the state of each piece for `orca-poc-vm`:
 - **Latency.** This is mostly model time and search time, not Cloud Run time. Expect tens of seconds for a question that needs a few searches and fetches. Add a cold start of a few seconds when `min-instances=0`. The probe reports the wall-clock `ms`.
 - **Cost of one request** = Anthropic tokens + searches + Cloud Run time.
   - Web search costs **$10 per 1,000 searches**, so $0.01 per search. Web fetch has **no extra charge**, only the tokens of the fetched content (about 2,500 tokens for a 10 kB page). Search results also count as input tokens (**docs**, Anthropic pricing page).
-  - The probe returns `usage` (`input_tokens`, `output_tokens`, `server_tool_use.web_search_requests`). Cost = input × model input price + output × model output price + searches × $0.01. A dedicated `scout-spike-` API key makes the console's per-key usage match it.
+  - The probe returns `usage` (`input_tokens`, `output_tokens`, `server_tool_use.web_search_requests`). Cost = input × model input price + output × model output price + searches × $0.01. The spike uses the existing `orca-anthropic-api-key` with an owner-approved cap of 0.50 USD in total, so the probe limits each call to 2 searches, 2 fetches and 4,000 tokens per fetched page.
   - Cloud Run with request-based billing at 1 vCPU and 512 MiB costs a fraction of a cent per minute of request time. Idle time costs nothing. Cloud NAT and Cloud NGFW FQDN rules add small hourly and per-GB charges. Check current GCP pricing; it was not measured.
 - **Long requests (several minutes).**
   - A Cloud Run **service** allows up to **60 minutes** per request (`--timeout=3600`). The default is 5 minutes. When a request runs past the timeout, the caller gets `504`.
@@ -133,9 +133,12 @@ What the docs require, and the state of each piece for `orca-poc-vm`:
 | Decision 3: keep Orca on Scout | **Moot.** There is no Scout VM. |
 | Decision 5: caller allowlist source | Becomes the list of `roles/run.invoker` members in Terraform. |
 
-### Open points for the owner (not decided here)
+### Owner decisions
 
-1. The Cloud Run service must be in `spaces-poc-513618` (the callers' project) for `ingress=internal` to accept `orca-poc-vpc` callers. Do you want that, or a separate project with Shared VPC or VPC-SC?
+1. **Decided (owner, via the Orca EM, 2026-12-10):** the Cloud Run service lives in project `spaces-poc-513618`, the callers' project, so `ingress=internal` accepts `orca-poc-vpc` callers with no Shared VPC or VPC-SC. Every command in §5 pins that project.
+
+Still open (not decided here):
+
 2. Run synchronously (60-minute cap) or submit-and-poll with a store?
 3. Reuse `scout-vpc` and `scout-fw-policy` for egress, or create new ones when `infra/scout` is cut down?
 
@@ -145,7 +148,7 @@ The worker VM cannot run any of this (§0). All names start with `scout-spike-`.
 
 ```sh
 P=spaces-poc-513618; R=us-central1
-gcloud config set project $P
+export CLOUDSDK_CORE_PROJECT=$P   # every gcloud command below runs in spaces-poc-513618, without changing your gcloud config
 
 # 1. APIs (no-op for any already on)
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
@@ -167,13 +170,11 @@ gcloud compute network-firewall-policies rules create 65000 --firewall-policy=sc
 gcloud compute network-firewall-policies associations create --firewall-policy=scout-spike-fw-policy \
   --network=scout-spike-vpc --name=scout-spike-assoc --global-firewall-policy
 
-# 3. Runtime SA and key secret. Use a NEW Anthropic API key named scout-spike-... so its usage
-#    shows separately in the console. Paste it on stdin; it is never written to a file.
+# 3. Runtime SA, with read access to the existing key secret orca-anthropic-api-key (owner-approved
+#    for this spike; spend cap 0.50 USD in total). No new secret and no key copy; the binding is removed in cleanup.
 gcloud iam service-accounts create scout-spike-run
 SA=scout-spike-run@$P.iam.gserviceaccount.com
-gcloud secrets create scout-spike-anthropic-key --replication-policy=automatic
-gcloud secrets versions add scout-spike-anthropic-key --data-file=-     # paste key, then Ctrl-D
-gcloud secrets add-iam-policy-binding scout-spike-anthropic-key --member=serviceAccount:$SA \
+gcloud secrets add-iam-policy-binding orca-anthropic-api-key --member=serviceAccount:$SA \
   --role=roles/secretmanager.secretAccessor
 
 # 4. Probe source (§6) into a temp dir, then deploy: internal ingress, IAM auth, all egress via the VPC
@@ -181,7 +182,7 @@ D=$(mktemp -d); # write $D/package.json and $D/server.mjs from §6
 gcloud run deploy scout-spike-svc --source=$D --region=$R --service-account=$SA \
   --ingress=internal --no-allow-unauthenticated \
   --network=scout-spike-vpc --subnet=scout-spike-subnet --vpc-egress=all-traffic \
-  --set-secrets=ANTHROPIC_API_KEY=scout-spike-anthropic-key:latest \
+  --set-secrets=ANTHROPIC_API_KEY=orca-anthropic-api-key:latest \
   --timeout=3600 --cpu=1 --memory=512Mi --max-instances=1
 #   (--source creates the Artifact Registry repo "cloud-run-source-deploy" if missing; see cleanup)
 URL=$(gcloud run services describe scout-spike-svc --region=$R --format='value(status.url)'); echo $URL
@@ -216,12 +217,14 @@ c -w '\n%{time_total}s\n' "$URL/sleep?s=420"        # Q3: does a 7-minute idle r
 **Cleanup (owner):**
 
 ```sh
+P=spaces-poc-513618; R=us-central1; export CLOUDSDK_CORE_PROJECT=$P
 gcloud run services delete scout-spike-svc --region=$R -q
 gcloud artifacts docker images list $R-docker.pkg.dev/$P/cloud-run-source-deploy --filter='package~scout-spike-svc'  # delete those
 #   (delete the repo cloud-run-source-deploy only if step 4 created it)
 gcloud dns record-sets delete '*.run.app.' --zone=scout-spike-run-app --type=A -q
 gcloud dns managed-zones delete scout-spike-run-app -q
-gcloud secrets delete scout-spike-anthropic-key -q          # and revoke the key in the Anthropic console
+gcloud secrets remove-iam-policy-binding orca-anthropic-api-key --member=serviceAccount:scout-spike-run@$P.iam.gserviceaccount.com \
+  --role=roles/secretmanager.secretAccessor
 gcloud iam service-accounts delete scout-spike-run@$P.iam.gserviceaccount.com -q
 gcloud compute network-firewall-policies associations delete --firewall-policy=scout-spike-fw-policy --name=scout-spike-assoc --global-firewall-policy
 gcloud compute network-firewall-policies delete scout-spike-fw-policy --global -q
@@ -248,8 +251,8 @@ import http from 'node:http';
 const KEY = process.env.ANTHROPIC_API_KEY;
 const MODEL = process.env.MODEL ?? 'claude-sonnet-5-5';
 const TOOLS = [
-  { type: 'web_search_20260209', name: 'web_search', max_uses: 5 },
-  { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 5 },
+  { type: 'web_search_20260209', name: 'web_search', max_uses: 2 },
+  { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2, max_content_tokens: 4000 },
 ];
 async function probe(url) {
   const t = Date.now();
