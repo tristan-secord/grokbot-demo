@@ -235,6 +235,73 @@ describe("question routing (ENG-44)", () => {
   });
 });
 
+// ENG-70: owner questions are always raised in the EM trigger chat; only the EM sets Needs you.
+describe("owner escalation (ENG-70)", () => {
+  const read = (rel: string) => readFileSync(path.join(orcaDir, rel), "utf8");
+  const emName = definitions.get("orca-em")!.name;
+  const toEmChat = `--to "bot:${emName}" --type question --chat <EM chat id>`;
+  const forward = `--to "bot:${emName}" --type handoff --chat <EM chat id>`;
+
+  it("gives the Orca EM, Developer and Reviewer the escalation skill", () => {
+    for (const dir of ["orca-em", "developer", "reviewer"]) {
+      expect(definitions.get(dir)!.skills, dir).toContain("escalation");
+    }
+  });
+
+  it("has the skill state the rule", () => {
+    const skill = read("skills/escalation/SKILL.md");
+    for (const needle of [
+      "**EM trigger chat**",
+      "Never in a Developer chat, the Developer Home Chat, the EM Home Chat or a Reviewer chat.",
+      "Only the EM sets Needs you",
+      "The Developer and the Reviewer never set Needs you for an owner question.",
+      "also in a chat an automation started",
+      toEmChat,
+      forward,
+      "records the answer in `memory/<topic>.md`",
+      "**EM unreachable.**",
+      "EM chat: <id>",
+      "EM chat for <ID>: <id>",
+    ]) {
+      expect(skill, needle).toContain(needle);
+    }
+  });
+
+  it("has the EM raise questions in the trigger chat and carry its id in the handoff and Linear comment", () => {
+    const soul = read("bots/orca-em/SOUL.md");
+    expect(soul).not.toContain("in this chat (and on an item so it shows under **Needs you**)");
+    expect(soul).toContain("in the ticket's EM trigger chat, never in your Home Chat");
+    expect(soul).toContain("`escalation` skill");
+    const dispatch = read("skills/ticket-dispatch/SKILL.md");
+    expect(dispatch).toContain("bash bin/handoff-brief.sh <ID> <this chat's id>");
+    expect(dispatch).toContain("EM chat: `<this chat's id>`");
+    expect(dispatch).toContain("--status needs-you");
+    expect(dispatch).not.toContain("Ask your owner here");
+    expect(read("bots/orca-em/bin/handoff-brief.sh")).toContain("EM chat for ${id}: \\`${em_chat}\\`");
+  });
+
+  it("has the Developer and Reviewer send to the EM chat id and forward wrong-chat answers", () => {
+    for (const rel of ["skills/ticket-questions/SKILL.md", "bots/developer/SOUL.md", "bots/reviewer/SOUL.md"]) {
+      const text = read(rel);
+      expect(text, rel).toContain(toEmChat.replace(" <EM chat id>", ""));
+      expect(text, rel).toContain("--chat <EM chat id>");
+      expect(text, rel).toContain(forward);
+      expect(text, rel).toMatch(/never set Needs you for an owner question/);
+    }
+  });
+
+  it("never tells a Developer or Reviewer to ask the owner except when the EM is unreachable", () => {
+    const files = ["bots/developer/SOUL.md", "bots/reviewer/SOUL.md", ...["ticket-questions", "ticket-work", "review-loop", "review-sweep", "review-assumptions"].map((s) => `skills/${s}/SKILL.md`)];
+    for (const rel of files) {
+      for (const line of read(rel).split("\n")) {
+        if (/ask (your|the) owner/i.test(line) && !/(never|do not) ask (your|the) owner first/i.test(line)) {
+          expect(line, rel).toMatch(/EM (cannot be reached|unreachable)/);
+        }
+      }
+    }
+  });
+});
+
 function listFiles(rel: string): string[] {
   const full = path.join(orcaDir, rel);
   return readdirSync(full, { withFileTypes: true }).flatMap((e) =>
