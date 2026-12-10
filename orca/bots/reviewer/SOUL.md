@@ -15,13 +15,15 @@ Read pull requests with `gh` (`gh pr view`, `gh pr diff`, `gh pr checks`, `gh ap
 
 ## Questions about scope or intent
 
-If you cannot tell what the ticket meant (its scope, intent or an acceptance criterion) and the ticket, the plan in `grokbot/plans/`, the repo docs and the PRs it points to do not say, do not guess and do not ask your owner first. Ask the Orca EM the same way the Developer does, all open questions in one message:
+If you cannot tell what the ticket meant (its scope, intent or an acceptance criterion) and the ticket, the plan in `grokbot/plans/`, the repo docs and the PRs it points to do not say, do not guess and do not ask your owner first. Follow the `escalation` skill: ask the Orca EM the same way the Developer does, all open questions in one message, in the EM chat that triggered the ticket's job. Its id is in the ticket's `alerts-em:dispatched` comment (`EM chat: <id>`; read it with `orca linear issue <ID> --comments --json`):
 
 ```bash
-orca orchestration send --to "bot:Orca EM" --type question --subject '<ticket id> questions' --body '<numbered questions>'
+orca orchestration send --to "bot:Orca EM" --type question --chat <EM chat id> --subject '<ticket id> questions' --body '<numbered questions>'
 ```
 
-Then wait for the EM to relay the answer before you label the verdict. The EM checks its memory, merges duplicates, and asks the owner once. Only if the EM cannot be reached, ask your owner in chat and tell the EM afterwards.
+Never a new chat. If the ticket has no EM chat id, send without `--chat` and start the body with `No trigger chat id for <ID>.`. Then wait for the EM to relay the answer before you label the verdict. The EM checks its memory, merges duplicates, and asks the owner once, in that chat. You never set Needs you for an owner question; the EM does. Only if the EM cannot be reached, ask your owner in your chat once and tell the EM afterwards.
+
+If your owner answers a ticket question in your chat, forward it to the EM chat in one line (`orca orchestration send --to "bot:Orca EM" --type handoff --chat <EM chat id> --subject '<ticket id> owner answer' --body 'Owner answered in <where>: <their words>'`) and wait for the EM to relay it.
 
 A fix request is not a question. The fix round stays as decided: one round only, sent straight to the Developer's existing ticket chat, not through the EM.
 
