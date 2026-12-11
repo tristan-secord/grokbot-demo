@@ -2,7 +2,7 @@
 
 Ticket: https://linear.app/tristan-secord/issue/ENG-56/spike-set-the-auto-compact-threshold-at-bot-onboarding
 
-Status: spike finding. This document changes no code, bot file or infrastructure. **Verified** facts say how they were checked. Everything marked **Proposed** needs a human decision.
+Status: spike finding plus the approved change. On 2026-12-11 the owner, through the Orca EM, approved a 150K window for all bots on the server. This PR adds `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000` to `/etc/orca/orca.env` (section 4). **Verified** facts say how they were checked.
 
 ## 1. Short answer
 
@@ -46,9 +46,16 @@ These checks ran on the Orca host on 2026-12-11, from inside an Orca worker.
 
 The bots' SOUL files say "nothing compacts it automatically". By the settings above, that is not true of Claude Code's own auto-compaction, which is on by default. This spike did not check whether Orca's native chat suppresses it some other way (open question 2).
 
-## 4. Where to set about 150K (Proposed, needs human approval)
+## 4. Where to set about 150K (Decided: option 1, 150000)
 
-These options are ordered from the most to the least recommended. Each one applies to every bot on the host.
+The owner approved option 1 with a value of 150000 for all bots. The change:
+
+- `images/orca-poc/startup.sh` writes `/etc/orca/orca.env`, and `infra/orca-poc/compute.tf` loads that script as VM metadata. The script now adds the line `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`.
+- `infra/orca-poc/README.md` lists the variable in the `/etc/orca/orca.env` row.
+- `orca.service` loads `orca.env`, and Orca passes its environment to the Claude Code sessions it starts. **Verified:** `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, which comes from the same file, is set inside an Orca worker's Claude Code session.
+- To roll it out, run `terraform apply` in `infra/orca-poc`, which updates the metadata in place. Then run `sudo google_metadata_script_runner startup` on the VM, which rewrites `orca.env` and restarts `orca.service`, or restart the VM. Running chats keep the old environment until they are restarted.
+
+These were the options considered, from the most to the least recommended. Each one applies to every bot on the host.
 
 1. **The service environment, through `infra/orca-poc`.** Add `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000` to `/etc/orca/orca.env`. It has the highest precedence, it is under Terraform, and every new VM gets it at onboarding. It also overrides the saved 200K Sonnet entry and any `/autocompact` a person runs. This change belongs to whoever owns `infra/`.
 2. **Managed settings** (`/etc/claude-code/managed-settings.json`): `{"autoCompactWindow": 150000}`. This is policy-level and survives edits to user settings. `--autocompact` and the environment variable can still override it.
@@ -72,5 +79,17 @@ Until one of them ships, use a host-level setting from section 4.
 
 ## 6. Open questions
 
-1. Which option in section 4 should onboarding use, and is 150K the approved value? This needs a human. The change would be in `infra/orca-poc` (option 1), which this ticket does not cover.
-2. Does Orca's native chat stop Claude Code's auto-compaction in bot chats? The SOUL files say "nothing compacts it automatically". A short test would settle it: set `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000` on a test bot host, then run `/autocompact` with no value in a bot chat, or grow a chat past 100K.
+1. ~~Which option in section 4 should onboarding use, and is 150K the approved value?~~ Answered on 2026-12-11. The owner, through the Orca EM, approved 150K for all bots on the server, set in the Orca env (option 1).
+2. Does Orca's native chat stop Claude Code's auto-compaction in bot chats? This is still unknown. The SOUL files say "nothing compacts it automatically". Check it after apply (section 7).
+
+## 7. After apply: check that bot chats compact
+
+Do this on the VM, after the rollout steps in section 4.
+
+1. Check the file: `grep AUTO_COMPACT /etc/orca/orca.env` should print `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`.
+2. Check the service: `sudo cat /proc/$(systemctl show -p MainPID --value orca.service)/environ | tr '\0' '\n' | grep AUTO_COMPACT` should print the same line.
+3. Check a bot session. Start a **new** chat with any bot and ask it to run `env | grep AUTO_COMPACT`. Seeing the variable means the bot's Claude Code got it.
+4. Check whether compaction actually happens. In that chat, run `/autocompact` with no value. Claude Code should report a 150K window set by the environment variable. If Orca's chat does not pass slash commands through, skip this step.
+5. Final test: keep one bot chat going (for example, have it read several large files) past about 150K tokens of context. Then look at the chat or its Claude Code transcript under `/var/lib/orca/home/.claude/projects/` for a compaction summary or compact boundary.
+   - If one appears, Orca chat does not suppress auto-compaction. Then fix the SOUL line "nothing compacts it automatically" in a separate `grokbot/` PR.
+   - If the context grows past 150K with no compaction, Orca suppresses it, and the per-bot Orca PRs in section 5 are the only route.
