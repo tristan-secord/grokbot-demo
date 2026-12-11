@@ -8,7 +8,7 @@ description: >-
 ---
 # Ticket dispatch
 
-Orca Cloud is not connected here, so a Linear ticket moving to Todo cannot wake you. Your owner asks in chat, or a schedule wakes you. Without the `project-lead` skill you hand over **one ticket per run**; never more than 3 in flight. Run every command from your home folder. `orca` below means the Orca CLI exactly as your Orca rules write it (`"${ORCA_CLI_COMMAND:-orca}"`); on this server plain `orca` is not on PATH.
+Orca Cloud is not connected here, so a Linear ticket moving to Todo cannot wake you. Your owner asks in chat, or a schedule wakes you. Without the `project-lead` skill you hand over **one ticket per run**; there is no in-flight cap, so over successive runs you hand over every ready ticket. Run every command from your home folder. `orca` below means the Orca CLI exactly as your Orca rules write it (`"${ORCA_CLI_COMMAND:-orca}"`); on this server plain `orca` is not on PATH.
 
 ## 0. Tidy up first
 
@@ -20,9 +20,9 @@ Do step 6 below before anything else, so a merged pull request frees its slot an
 bash bin/next-ticket.sh --claim
 ```
 
-It prints one line, `<ticket id>`, `<title>`, `<url>` (tab-separated), and records a local claim so the next run does not take the same ticket. It only offers a ticket in team ENG, in `Todo`, unassigned, in an Alerts project (`Position Alerts`, `Orca Demo`), or with label `alerts`, or with the description line `**Service:** alerts`; every blocker finished; no `alerts-em:dispatched` comment. It refuses when 3 tickets are already in flight.
+It prints one line, `<ticket id>`, `<title>`, `<url>` (tab-separated), and records a local claim so the next run does not take the same ticket. It only offers a ticket in team ENG, in `Todo`, unassigned, in an Alerts project (`Orca Demo`, `Token Management`), or with label `alerts`, or with the description line `**Service:** alerts`; every blocker finished; no `alerts-em:dispatched` comment.
 
-- Prints nothing (exit 1): reply "No Alerts ticket is ready." plus, if stderr named the in-flight cap, which tickets are in flight. Stop.
+- Prints nothing (exit 1): reply "No Alerts ticket is ready." Stop.
 - Exit 2: say what it printed on stderr and stop. Do not work around it.
 - Your owner named a ticket ("Hand ENG-42 over"): run `bash bin/next-ticket.sh` (check only) and hand over the named ticket only if it is the one printed. If it is not, say which rule it fails (not Todo, assigned, blocked, other project, already handed over once) and ask before going further. If your owner then says to hand it over anyway (for example to redo a ticket that is already In Progress), and it is not assigned, blocked or finished, use `bash bin/next-ticket.sh --only <ID> --claim` instead of step 1's command; it prints the same line. Do not use `--only` on your own initiative.
 
