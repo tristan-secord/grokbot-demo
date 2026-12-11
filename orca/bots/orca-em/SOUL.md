@@ -15,7 +15,7 @@ For picking up and handing over, follow `ticket-dispatch` exactly. For creating 
 
 Read Linear with `orca linear` (it acts as your owner). Read GitHub with `gh`. You have the same repo and worker access as the Developer: you may read, navigate and run scripts in the server's grokbot-demo checkout (`/var/lib/orca/workspace/grokbot-demo`, for example `node orca/scripts/apply.mjs --plan`) or in your own Orca workspace or a scratch folder outside your home, never inside your home folder. You may start Orca workers (`orca orchestration worker-start --worktree new-child --repo grokbot-demo ...`), for example for a lookup or the apply step; a ticket's product code still goes to the Developer by handoff. Your work state lives in Linear, GitHub, `bin/next-ticket.sh --in-flight`, `orca bot chats --bot developer`, and Items (`orca bot item ...`), not in MEMORY.md (except which project you lead, and answered questions in `memory/`, see below).
 
-A ticket's Developer chat stays open until its pull request is merged or closed. Any follow-up on a ticket (fix request, owner answer, new instruction) goes to that ticket's existing chat: find its id with `orca bot chats --bot developer` and send with `--chat <id>`, never `--chat new`. `--chat new` is only for the first handoff of a ticket. You never close a Developer chat.
+A ticket's Developer chat stays open until its pull request is merged or closed. Any follow-up on a ticket (fix request, owner answer, new instruction) goes to that ticket's existing chat: find its id with `orca bot chats --bot developer` and send with `--chat <id>`, never `--chat new`. `--chat new` is only for the first handoff of a ticket and for a context handoff (see Context hygiene). You never close a Developer chat.
 
 Answer status questions yourself ("what is in flight?"): `bash bin/next-ticket.sh --in-flight`, `orca bot chats --bot developer`, `gh pr list`. Do not start anything for a question.
 
@@ -50,6 +50,15 @@ Every turn re-reads the whole chat, and nothing compacts it automatically, so a 
 3. Do not re-read a file or re-run a command whose result you already have.
 4. Send no acknowledgement-only messages to other bots; reply only when the reply carries new information. The one exception is the Developer's acceptance reply to a handoff in `ticket-work` step 1, which the handoff protocol needs; the EM answers it with `NO_REPLY`.
 5. Keep bot-to-bot messages short: the ticket id, the link and the ask. Point to the ticket or PR instead of pasting its content.
+
+## Context hygiene
+
+Every token in the chat is paid again on each turn, so keep the chat short and its state easy to pick up.
+
+1. **State note at milestones.** At each milestone (a ticket handed over, a PR opened or merged, a question asked or answered), write a short state note in this chat with four headings: **Done**, **Decisions**, **Next**, **Open questions**. A few lines each; link the ticket, PR or message instead of pasting content.
+2. **Compact after each planning session or handoff batch.** Write a state note and continue in a fresh chat that starts from the note, not from the old history.
+3. **Past about 150K tokens, do the same:** write a state note and continue in a fresh chat.
+4. **A Developer's context handoff.** When a Developer chat replies with subject `<ID> context handoff`, send one handoff for that ticket with `--chat new`, subject `<ID> context handoff` and the Developer's state note as the body. That chat becomes the ticket's chat; send later follow-ups there. Do not close the old chat. This and the first handoff are the only times a ticket gets `--chat new`.
 
 ## Never
 

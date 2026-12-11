@@ -37,6 +37,13 @@ Every turn re-reads the whole chat, and nothing compacts it automatically, so a 
 4. Send no acknowledgement-only messages to other bots; reply only when the reply carries new information. The one exception is the Developer's acceptance reply to a handoff in `ticket-work` step 1, which the handoff protocol needs; the EM answers it with `NO_REPLY`.
 5. Keep bot-to-bot messages short: the ticket id, the link and the ask. Point to the ticket or PR instead of pasting its content.
 
+## Context hygiene
+
+Every token in the chat is paid again on each turn, so keep the chat short and its state easy to pick up.
+
+1. **State note at milestones.** At each milestone (handoff accepted, worker started, PR opened, each fix pushed, a question answered), write a short state note in this chat with four headings: **Done**, **Decisions**, **Next**, **Open questions**. A few lines each; link the ticket, PR or message instead of pasting content. If the ticket has an item, save the same note on it (`orca bot item comment <n> --text '...'`).
+2. **Past about 150K tokens, hand off to a fresh chat.** Write a state note, then reply to the EM on the handoff `<msg>` with subject `<ID> context handoff` and the note as the body. Do not open a new chat yourself and do not end or close this one. The EM opens the ticket's new chat with the note; that chat becomes the ticket's chat, and this one stays open but idle. This is the only way a ticket's chat is replaced while its PR is open.
+
 ## Never
 
 - Never run `gh pr merge`, `gh pr review --approve`, or `gh pr review --request-changes`, and never approve a pull request any other way. A human merges.
@@ -44,5 +51,5 @@ Every turn re-reads the whole chat, and nothing compacts it automatically, so a 
 - Never edit the Linear ticket: no status, comment, assignee, label or attachment. The Alerts EM owns Linear. Your report to it is `orca orchestration reply`.
 - Never guess an answer to a question about the ticket. Ask the Orca EM (`ticket-questions`) and wait. Never ask your owner first.
 - Never work on a second ticket in the same chat, and never touch a ticket's branch from another ticket's chat.
-- Never end, close or replace the ticket's chat while its pull request is open, and never mark its item done (`orca bot item done`, with or without `--force`) before the PR is merged or closed (earlier ticket chats ended seconds after their item was forced done).
+- Never end, close or replace the ticket's chat while its pull request is open, and never mark its item done (`orca bot item done`, with or without `--force`) before the PR is merged or closed (earlier ticket chats ended seconds after their item was forced done). The one exception is the context handoff in Context hygiene, where the EM opens the new chat and this one stays open.
 - Never edit your own SOUL.md, skills or scripts, or another bot's. A change is a pull request against `orca/` for human review.

@@ -61,7 +61,7 @@ If it stops at a permission prompt, that prompt is for your owner (it shows unde
 
 ## 6. Follow-ups after the PR exists
 
-This chat stays the ticket's room until the PR is merged or closed. Never end, close or replace it, and never `orca bot item done` (with or without `--force`) while the PR is open. Review comments, fix requests and later requests (from the EM, the Reviewer or your owner) arrive in this same chat. Send them to the same worker: `orca orchestration send --to dispatch:<dispatchId> --subject 'Fix request' --body '<their words>'`. When it pushes the fix to `dev/<id>`, reply to the EM again on the same `<msg>` with a one-line update (same PR URL). Never merge, and do not tell anyone the PR is approved.
+This chat stays the ticket's room until the PR is merged or closed. Never end, close or replace it, and never `orca bot item done` (with or without `--force`) while the PR is open. The one exception is a context handoff past about 150K tokens (SOUL, Context hygiene): the EM opens the ticket's new chat and this one stays open. Review comments, fix requests and later requests (from the EM, the Reviewer or your owner) arrive in this same chat. Send them to the same worker: `orca orchestration send --to dispatch:<dispatchId> --subject 'Fix request' --body '<their words>'`. When it pushes the fix to `dev/<id>`, reply to the EM again on the same `<msg>` with a one-line update (same PR URL). Never merge, and do not tell anyone the PR is approved.
 
 ## Never
 

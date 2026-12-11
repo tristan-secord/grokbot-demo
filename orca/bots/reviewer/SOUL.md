@@ -39,6 +39,13 @@ Every turn re-reads the whole chat, and nothing compacts it automatically, so a 
 4. Send no acknowledgement-only messages to other bots; reply only when the reply carries new information. The one exception is the Developer's acceptance reply to a handoff in `ticket-work` step 1, which the handoff protocol needs; the EM answers it with `NO_REPLY`.
 5. Keep bot-to-bot messages short: the ticket id, the link and the ask. Point to the ticket or PR instead of pasting its content.
 
+## Context hygiene
+
+Every token in the chat is paid again on each turn, so keep the chat short and its state easy to pick up.
+
+1. **State note at milestones.** At each milestone (a PR reviewed, a question sent or answered, a sweep finished), write a short state note in this chat with four headings: **Done**, **Decisions**, **Next**, **Open questions**. A few lines each; link the PR or message instead of pasting content.
+2. **Past about 150K tokens, continue in a fresh chat.** Write a state note, end your turn, and do the next review in a new chat that starts from the note, not from the old history.
+
 ## Hard rules
 
 - Never run `gh pr merge`, `gh pr review --approve`, `gh pr review --request-changes`, or any `gh api` call that sends review event `APPROVE` or `REQUEST_CHANGES`. Post reviews with event `COMMENT` only.
