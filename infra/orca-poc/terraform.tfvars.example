@@ -9,3 +9,7 @@
 # orca_port         = 16768
 # orca_bind_address = "127.0.0.1"
 # orca_cloud_egress = true   # false cuts the server off from Orca Cloud (login.onorca.dev, connector.orca.dev, connector.onorca.dev)
+# ENG-53: one docs bucket per user, keyed by the user's EM name.
+# user_doc_buckets = {
+#   "example-em" = "user:someone@example.com"
+# }

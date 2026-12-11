@@ -9,6 +9,7 @@ locals {
     # Cloud NGFW Standard: FQDN objects in the firewall policy rules need this API.
     "networksecurity.googleapis.com",
     "secretmanager.googleapis.com",
+    "storage.googleapis.com",
   ]
 }
 

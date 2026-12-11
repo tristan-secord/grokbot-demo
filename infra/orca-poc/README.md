@@ -17,6 +17,7 @@ It does not touch, import or depend on the existing `cma-worker-vm`, `cma-worker
 | `firewall.tf` | Global network firewall policy: IAP ingress, FQDN egress allowlist, deny-all. |
 | `iam.tf` | The VM's service account and its two project roles. |
 | `secrets.tf` | Secret Manager containers and per-secret `secretAccessor` bindings. |
+| `storage.tf` | ENG-53: one status/docs bucket per user (`<em_name>-user-docs`), owner `objectAdmin`, and the reader-only `chief-of-staff-reader` service account. Path layout: `docs/eng-53.md`. |
 | `compute.tf` | The VM and its metadata (startup script and helper files from `images/orca-poc/`). |
 | `outputs.tf` | Instance name, zone, internal IP, service account, secret IDs, SSH tunnel command. |
 | `backend.hcl.example`, `terraform.tfvars.example` | Templates for the git-ignored `backend.hcl` and `terraform.tfvars`. |
@@ -33,7 +34,7 @@ All in `spaces-poc-513618` (`var.project_id`), region `us-central1`, zone `us-ce
 
 | Resource | Name | Notes |
 | --- | --- | --- |
-| Project APIs | Compute, Cloud DNS, IAM, IAP, Logging, Monitoring, Network Security (Cloud NGFW FQDN rules), Secret Manager | Never disabled on destroy (shared with other modules). |
+| Project APIs | Compute, Cloud DNS, IAM, IAP, Logging, Monitoring, Network Security (Cloud NGFW FQDN rules), Secret Manager, Cloud Storage | Never disabled on destroy (shared with other modules). |
 | VPC | `orca-poc-vpc` | Custom mode. `network_firewall_policy_enforcement_order = BEFORE_CLASSIC_FIREWALL`, so the policy below is evaluated first. |
 | Subnet | `orca-poc-subnet` (`10.60.0.0/24`) | `private_ip_google_access = true`. |
 | Cloud Router, Cloud NAT | `orca-poc-router`, `orca-poc-nat` | Outbound for the subnet only. NAT logs errors. |
@@ -41,6 +42,8 @@ All in `spaces-poc-513618` (`var.project_id`), region `us-central1`, zone `us-ce
 | Network firewall policy | `orca-poc-fw-policy` + association `orca-poc-fw-policy-vpc` | Rules in "Egress allowlist" below. |
 | Service account | `orca-poc-vm` | `roles/logging.logWriter`, `roles/monitoring.metricWriter` on the project; `roles/secretmanager.secretAccessor` on each of the four secrets below only. |
 | Secret Manager secrets | `orca-anthropic-api-key`, `orca-github-token`, `orca-slack-token` (placeholder), `orca-linear-token` (placeholder) | Containers only. No versions and no values in code or state. |
+| User docs buckets (ENG-53) | `<em_name>-user-docs`, one per entry in `user_doc_buckets` | Uniform access, public access prevention enforced, versioning on (noncurrent versions deleted after 30 days), label `em=<em_name>`. The user in the entry gets `roles/storage.objectAdmin` on their bucket only. None are created while `user_doc_buckets` is empty (the default). |
+| Service account | `chief-of-staff-reader` | Reserved for the Chief of staff bot: `roles/storage.objectViewer` on every user docs bucket, nothing else. No key. |
 | VM | `orca-poc-vm` | `e2-standard-4`, Debian 12, 50 GB pd-balanced, Shielded VM (secure boot, vTPM, integrity monitoring), no external IP, OS Login on, project-wide SSH keys blocked, serial port off, scope `cloud-platform` (access is limited by IAM). |
 
 On the VM:
@@ -69,6 +72,7 @@ On the VM:
 | `orca_allow_public_clients` | `false` | `--refuse-public` when false, `--allow-public` when true. See "Reaching Orca". |
 | `node_version`, `node_sha256` | `26.14.0`, `a7fa9204…4341c` | nodejs.org `linux-x64.tar.gz`. |
 | `claude_code_version` | `2.1.332` | npm `stable` tag when pinned. |
+| `user_doc_buckets` | `{}` | ENG-53. Map of EM name to `"user:<Google account>"`; one bucket `<em_name>-user-docs` per entry. Keys are lowercase letters, digits and dashes. Bucket names are global, so a taken name fails at apply. |
 | `gh_version`, `gh_sha256` | `2.106.1`, `1bbab1a7…5266d` | github.com/cli/cli release tarball. |
 
 ## Prerequisites
