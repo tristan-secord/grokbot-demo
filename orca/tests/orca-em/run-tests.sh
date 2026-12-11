@@ -111,4 +111,5 @@ grep -q "Never check out the repository inside your home folder" "$em/SOUL.md" &
 grep -q "never run \`gh pr merge\`, never approve or request changes on a pull request, never change branch protection" "$em/SOUL.md" && grep -q "No cap on tickets in flight" "$em/SOUL.md" && grep -q "goes to the Developer bot by handoff" "$em/SOUL.md" && ok "EM SOUL keeps merge, review, branch protection, cap and handoff rules" || bad "kept EM rules changed"
 
 rm -rf "$bin" "$st" "$root"
+bash "$t/plan-changes-tests.sh" || fail=1
 exit $fail
