@@ -1,0 +1,19 @@
+name: sync-on-grokbot-merge
+# Owner-run. A bot never edits a bot profile.
+bots: []
+enabled: false
+trigger:
+  type: github
+  event: pull_request.closed
+  merged: true
+  repo: tristan-secord/grokbot-demo
+  paths:
+    - grokbot/**
+filter:
+  - The PR was merged and touches grokbot/bots/** or grokbot/skills/**.
+limits:
+  - Copy exactly from main. Never hand-edit a live bot.
+prompt: |
+  Check this first. If it fails, stop silently.
+  1. The PR was merged and touches grokbot/bots/** or grokbot/skills/**.
+  Then run sync-from-repo and tell the owner what changed.

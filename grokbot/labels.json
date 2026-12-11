@@ -23,5 +23,10 @@
     "name": "tested - failed",
     "color": "b60205",
     "description": "QA ran the ticket's acceptance criteria and at least one failed."
+  },
+  {
+    "name": "tested - skipped",
+    "color": "c5def5",
+    "description": "QA did not run: no runnable acceptance criteria, or a docs- or config-only change."
   }
 ]

@@ -11,6 +11,14 @@ description: Report each ticket in one Slack thread. The in-app chat gets a one-
 - A human reply wakes you in that thread. Answer there. The in-app chat gets at most a one-line pointer to the thread.
 - Prerequisite: Slack is connected, and you are invited to the project channel when the row names one.
 
+## Thread first, summary always
+
+- The ticket's thread is where the conversation about that ticket happens.
+- The in-app chat is for project planning.
+- After any human answer or decision in the thread, write a 1 to 3 line summary to your memory, as a Linear comment on the ticket, and to the plan file if scope changed.
+- Before you act on a ticket, re-read its thread and its Linear comments.
+- Owner questions go only to the ticket's thread.
+
 ## Appendix
 
 A thread address is `slack:<channel or DM id>:<thread ts>`. The same form works in a channel and in a DM.

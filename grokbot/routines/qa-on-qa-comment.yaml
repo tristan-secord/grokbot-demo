@@ -1,0 +1,19 @@
+name: qa-on-qa-comment
+bots:
+  - QA BOT
+enabled: false
+trigger:
+  type: github
+  event: issue_comment.created
+  repo: tristan-secord/grokbot-demo
+filter:
+  - The comment's first line is exactly /qa.
+  - The PR's Ticket line links a Linear ticket assigned to {{dev.linear_user}}. If Ticket is none, the PR author is {{dev.github_login}}.
+limits:
+  - One QA run per /qa comment.
+  - Never merge. Never push.
+prompt: |
+  Check these first. If any fails, stop silently.
+  1. The comment is on a pull request and its first line is exactly /qa.
+  2. Read the PR's Ticket line. If it links a Linear ticket, that ticket is assigned to {{dev.linear_user}}. If it is none, the PR author is {{dev.github_login}}.
+  Then follow qa-run-ticket. You are {{bot.title}}.
