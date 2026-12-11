@@ -1,0 +1,69 @@
+{
+  "ok": true,
+  "result": {
+    "kind": "chat",
+    "limited": true,
+    "entries": [
+      {
+        "kind": "message",
+        "role": "user"
+      },
+      {
+        "kind": "tool",
+        "name": "Bash"
+      },
+      {
+        "kind": "message",
+        "role": "assistant"
+      },
+      {
+        "kind": "message",
+        "role": "user"
+      },
+      {
+        "kind": "tool",
+        "name": "Bash"
+      },
+      {
+        "kind": "message",
+        "role": "assistant"
+      },
+      {
+        "kind": "message",
+        "role": "user"
+      },
+      {
+        "kind": "tool",
+        "name": "Bash"
+      },
+      {
+        "kind": "message",
+        "role": "assistant"
+      },
+      {
+        "kind": "message",
+        "role": "user"
+      },
+      {
+        "kind": "tool",
+        "name": "Bash"
+      },
+      {
+        "kind": "message",
+        "role": "assistant"
+      },
+      {
+        "kind": "message",
+        "role": "user"
+      },
+      {
+        "kind": "tool",
+        "name": "Bash"
+      },
+      {
+        "kind": "message",
+        "role": "assistant"
+      }
+    ]
+  }
+}
