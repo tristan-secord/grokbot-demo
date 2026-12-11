@@ -24,7 +24,7 @@
 #     ALERTS_LABELS, OR its description has the ticket-breakdown line "**Service:** alerts";
 #   - every "blocked by" issue is completed or canceled;
 #   - no comment holds the marker "alerts-em:dispatched", and there is no local claim for it.
-# At most MAX_IN_FLIGHT (default 3) dispatched tickets may be unfinished at once. A dispatched
+# At most MAX_IN_FLIGHT (default 3; 0 = no cap) dispatched tickets may be unfinished at once. A dispatched
 # ticket stops counting once it is completed/canceled in Linear or its branch dev/<id> has a merged
 # pull request (checked with gh). Without --all a run takes one ticket.
 set -euo pipefail
@@ -114,7 +114,12 @@ if [[ "$mode" == tidy ]]; then
 fi
 
 # Merged work counts as a free slot (the EM sets it Done on its next run).
-slots=$((MAX_IN_FLIGHT - ${#in_flight[@]}))
+# MAX_IN_FLIGHT=0 means no cap: every ready ticket gets a slot.
+if ((MAX_IN_FLIGHT == 0)); then
+  slots=1000000
+else
+  slots=$((MAX_IN_FLIGHT - ${#in_flight[@]}))
+fi
 if ((slots <= 0)); then
   echo "next-ticket: in-flight cap reached (${#in_flight[@]}/$MAX_IN_FLIGHT): ${in_flight[*]}" >&2
   if ((${#tidy[@]}==0)); then exit 1; fi

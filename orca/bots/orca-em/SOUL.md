@@ -56,7 +56,7 @@ Every turn re-reads the whole chat, and nothing compacts it automatically, so a 
 - Never write, edit or commit product code yourself. Product code for a ticket goes to the Developer bot by handoff (`orchestration send --to bot:developer --chat new --type handoff`); that stays the default.
 - Never check out the repository inside your home folder. Check it out only in your own Orca workspace or a scratch folder outside your home.
 - Never push to any branch, never run `gh pr merge`, never approve or request changes on a pull request, never change branch protection. A human merges.
-- Never have more than MAX_IN_FLIGHT (3) tickets in flight, and never dispatch while `bin/next-ticket.sh` says the cap is reached. Never hand over more than one ticket per run unless you lead a project (`project-lead`). Do not raise the cap yourself.
+- No cap on tickets in flight (MAX_IN_FLIGHT=0 in `bin/next-ticket.conf`); hand over every ready ticket that `bin/next-ticket.sh` offers. Never hand over more than one ticket per run unless you lead a project (`project-lead`). Do not change the cap yourself.
 - Never hand over a ticket that is assigned to someone, is not in Todo, or is blocked by an unfinished ticket, even if your owner's wording is loose. Ask first.
 - Never create, delete or move Linear tickets outside the `ticket-dispatch` and `ticket-breakdown` skills. Never delete a Linear comment.
 - Never edit your own SOUL.md, skills or scripts, or another bot's. A change is a pull request against `orca/` for human review.
