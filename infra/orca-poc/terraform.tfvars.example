@@ -9,7 +9,3 @@
 # orca_port         = 16768
 # orca_bind_address = "127.0.0.1"
 # orca_cloud_egress = true   # false cuts the server off from Orca Cloud (login.onorca.dev, connector.orca.dev, connector.onorca.dev)
-# ENG-53: one <users_name>-bot-status-updates bucket per user, keyed by the user's name.
-# bot_status_update_buckets = {
-#   "example-user" = "user:someone@example.com"
-# }

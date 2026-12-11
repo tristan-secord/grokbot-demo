@@ -131,18 +131,26 @@ variable "gh_sha256" {
   }
 }
 
-variable "bot_status_update_buckets" {
-  description = "ENG-53: one bot status updates bucket per human user, keyed by the user's name (the bucket is <users_name>-bot-status-updates). Value is the user who may write, as \"user:<Google account>\". Adding or removing a user is a pull request."
-  type        = map(string)
-  default     = {}
+variable "developers" {
+  description = "Human users of the Orca POC, as user name => { google_account = \"user:name@domain\", github_login = optional GitHub login }. The user name is used in per-user resource names, e.g. the <users_name>-bot-status-updates bucket (ENG-53). Set in developers.auto.tfvars (committed); adding a user is a pull request."
+  type = map(object({
+    google_account = string
+    github_login   = optional(string)
+  }))
+  default = {}
 
   validation {
-    condition     = alltrue([for k in keys(var.bot_status_update_buckets) : can(regex("^[a-z0-9][a-z0-9-]{0,42}[a-z0-9]$", k))])
-    error_message = "Each key must be a user name in lowercase letters, digits and dashes (2-44 characters), so <users_name>-bot-status-updates is a valid bucket name (63 characters at most)."
+    condition     = alltrue([for k in keys(var.developers) : can(regex("^[a-z0-9]([a-z0-9-]{0,42}[a-z0-9])?$", k))])
+    error_message = "Each user name must be 1-44 characters of lowercase letters, digits and hyphens, and start and end with a letter or digit, so <users_name>-bot-status-updates is a valid bucket name (63 characters at most)."
   }
 
   validation {
-    condition     = alltrue([for v in values(var.bot_status_update_buckets) : can(regex("^user:[^@\\s]+@[^@\\s]+$", v))])
-    error_message = "Each value must be \"user:<Google account>\"."
+    condition     = alltrue([for d in values(var.developers) : can(regex("^user:[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", d.google_account))])
+    error_message = "Each google_account must be a Google account in IAM member form, \"user:name@domain\"."
+  }
+
+  validation {
+    condition     = alltrue([for d in values(var.developers) : d.github_login == null || can(regex("^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$", d.github_login))])
+    error_message = "Each github_login, when set, must be a valid GitHub login (1-39 letters, digits or single hyphens)."
   }
 }

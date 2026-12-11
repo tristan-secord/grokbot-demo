@@ -6,15 +6,15 @@ Ticket: https://linear.app/tristan-secord/issue/ENG-53/gcs-bucket-per-user-for-b
 
 ## Where it lives
 
-The Terraform is `infra/orca-poc/storage.tf`, with the input `bot_status_update_buckets` in `infra/orca-poc/variables.tf` and two outputs in `infra/orca-poc/outputs.tf`. It sits in `infra/orca-poc`, not `infra/harness`, because each user later gets a VM and an Orca Terraform apply there (owner decision, via the EM). It is not applied yet.
+The Terraform is `infra/orca-poc/storage.tf`, with the users read from the `developers` variable (`infra/orca-poc/variables.tf`), set in the committed `infra/orca-poc/developers.auto.tfvars`, and two outputs in `infra/orca-poc/outputs.tf`. It sits in `infra/orca-poc`, not `infra/harness`, because each user later gets a VM and an Orca Terraform apply there (owner decision, via the EM). It is not applied yet.
 
 ## What it creates
 
-- **One bucket per human user**, named `<users_name>-bot-status-updates`, one per entry in `bot_status_update_buckets` (a map of user name to `"user:<Google account>"`). The bucket is named after the user, not the EM or the project (owner decision). User names are lowercase letters, digits and dashes, at most 44 characters, so the bucket name stays within 63. Uniform bucket-level access, public access prevention enforced, versioning on, noncurrent versions deleted after 30 days, label `user=<users_name>`.
-- **User write:** the user in the entry gets `roles/storage.objectAdmin` on their own bucket only, so they can create, overwrite, delete and list. No user can read another user's bucket.
+- **One bucket per human user**, named `<users_name>-bot-status-updates`, one per entry in `developers` (a map of user name to `{ google_account = "user:<Google account>", github_login = optional }`). The bucket is named after the user, not the EM or the project (owner decision). User names are lowercase letters, digits and hyphens, at most 44 characters, so the bucket name stays within 63. Uniform bucket-level access, public access prevention enforced, versioning on, noncurrent versions deleted after 30 days, label `user=<users_name>`.
+- **User write:** the entry's `google_account` gets `roles/storage.objectAdmin` on their own bucket only, so they can create, overwrite, delete and list. No user can read another user's bucket.
 - **Chief of staff reader:** a new service account `chief-of-staff-reader` with `roles/storage.objectViewer` on every user bucket and nothing else (owner decision). It is reserved: no key is created and nothing uses it until the Chief of staff bot is wired up.
 
-Adding or removing a user is a pull request that edits `bot_status_update_buckets` in `terraform.tfvars` (see `terraform.tfvars.example`). The default is `{}`, so applying with no entries creates only the service account. `force_destroy = false`: removing a user whose bucket still holds objects fails until someone empties it on purpose.
+Adding or removing a user is a pull request that edits `infra/orca-poc/developers.auto.tfvars` (owner decision). The same list is meant to be reused later for emails, GCP access, VPN and other per-user setup. It is seeded with `tristan` and a placeholder Google account, so `terraform plan` fails validation until the placeholder is replaced. `force_destroy = false`: removing a user whose bucket still holds objects fails until someone empties it on purpose.
 
 ## Path layout
 
