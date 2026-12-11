@@ -1,0 +1,53 @@
+{
+  "data": [
+    {
+      "id": "ev_m0",
+      "type": "agent.message",
+      "content": [
+        {
+          "type": "text",
+          "text": "step 0"
+        }
+      ]
+    },
+    {
+      "id": "ev_m1",
+      "type": "agent.message",
+      "content": [
+        {
+          "type": "text",
+          "text": "step 1"
+        }
+      ]
+    },
+    {
+      "id": "tu_answered",
+      "type": "agent.tool_use",
+      "name": "bash",
+      "evaluated_permission": "ask"
+    },
+    {
+      "id": "ev_c1",
+      "type": "user.tool_confirmation",
+      "tool_use_id": "tu_answered",
+      "result": "deny"
+    },
+    {
+      "id": "tu_allowed",
+      "type": "agent.tool_use",
+      "name": "read",
+      "evaluated_permission": "allow"
+    },
+    {
+      "id": "tu_pending",
+      "type": "agent.mcp_tool_use",
+      "name": "linear_update",
+      "evaluated_permission": "ask"
+    },
+    {
+      "id": "ev_idle",
+      "type": "session.status_idle"
+    }
+  ],
+  "next_page": null
+}

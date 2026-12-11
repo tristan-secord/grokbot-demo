@@ -1,3 +1,5 @@
+> Superseded Dec 11, 2026 by [`january-grokbot-managed-agents.md`](january-grokbot-managed-agents.md). Kept for the record.
+
 # AI Agent Harness
 
 Slug: `ai-agent-harness`

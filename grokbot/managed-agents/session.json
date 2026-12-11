@@ -1,0 +1,42 @@
+{
+  "agent": "<agent_id>",
+  "environment_id": "<environment_id>",
+  "title": "<ticket id> <title>",
+  "metadata": {
+    "ticket_id": "<ticket id>",
+    "requester": "<developer first name>",
+    "lead_em": "<lead EM BOT>"
+  },
+  "vault_ids": [
+    "<requester vault_id>"
+  ],
+  "resources": [
+    {
+      "type": "github_repository",
+      "url": "https://github.com/<owner>/<repo>",
+      "mount_path": "/workspace/repo",
+      "checkout": {
+        "type": "branch",
+        "name": "main"
+      }
+    }
+  ],
+  "budget": {
+    "type": "limit",
+    "max_list_cost": {
+      "amount": "1000",
+      "currency": "USD"
+    }
+  },
+  "initial_events": [
+    {
+      "type": "user.message",
+      "content": [
+        {
+          "type": "text",
+          "text": "Ticket: <ticket id> <title>\nLinear: <ticket url>\nService you may edit: <service path>\n\nAcceptance criteria:\n<acceptance criteria, one per line, copied from the ticket>\n\nRules:\n- Read AGENTS.md and .github/pull_request_template.md first. Read grokbot/skills/review-*.md before you deliver.\n- Change only the service named above and its tests. Import other services only through index.ts. Do not change behavior the approved plan did not name.\n- Ask, do not guess. If you are unsure, even mid-work, stop and end your turn with a message that starts with QUESTION:. The lead EM answers in this session.\n- Branch: <ticket id>-<description>. Run npm ci, npm run typecheck and npm test.\n- Commit with a message that starts with \"<ticket id>:\".\n- Write git format-patch main --stdout > /mnt/session/outputs/<ticket id>-1.patch, then git tag -f delivered. Later fixes go in /mnt/session/outputs/<ticket id>-<n>.patch from git format-patch delivered --stdout.\n- Write the PR body from the template to /mnt/session/outputs/<ticket id>-pr.md. Ticket: <ticket url>. Fill Open questions / answers with None. or the questions and answers.\n- Never push. Never merge. Never open a pull request.\n- End with a message that starts with DONE:."
+        }
+      ]
+    }
+  ]
+}
