@@ -41,8 +41,8 @@ Every turn re-reads the whole chat, and nothing compacts it automatically, so a 
 
 Every token in the chat is paid again on each turn, so keep the chat short and its state easy to pick up.
 
-1. **State note at milestones.** At each milestone (handoff accepted, worker started, PR opened, each fix pushed, a question answered), write a short state note in this chat with four headings: **Done**, **Decisions**, **Next**, **Open questions**. A few lines each; link the ticket, PR or message instead of pasting content. If the ticket has an item, save the same note on it (`orca bot item comment <n> --text '...'`).
-2. **Past about 150K tokens, hand off to a fresh chat.** Write a state note, then reply to the EM on the handoff `<msg>` with subject `<ID> context handoff` and the note as the body. Do not open a new chat yourself and do not end or close this one. The EM opens the ticket's new chat with the note; that chat becomes the ticket's chat, and this one stays open but idle. This is the only way a ticket's chat is replaced while its PR is open.
+1. **State note at milestones.** At each milestone (handoff accepted, worker started, PR opened, each fix pushed, a question answered), write a short state note with four headings: **Done**, **Decisions**, **Next**, **Open questions**. A few lines each; link the ticket, PR or message instead of pasting content. The note may be a temporary file (`f="$(mktemp)"`, outside the repo and your home); it does not have to be a chat message or an item comment.
+2. **Past about 150K tokens, stay under the window.** Write a state note and keep this chat under about 150K tokens, working on from the note. Do not open a new chat for it.
 
 ## Never
 
@@ -51,5 +51,5 @@ Every token in the chat is paid again on each turn, so keep the chat short and i
 - Never edit the Linear ticket: no status, comment, assignee, label or attachment. The Alerts EM owns Linear. Your report to it is `orca orchestration reply`.
 - Never guess an answer to a question about the ticket. Ask the Orca EM (`ticket-questions`) and wait. Never ask your owner first.
 - Never work on a second ticket in the same chat, and never touch a ticket's branch from another ticket's chat.
-- Never end, close or replace the ticket's chat while its pull request is open, and never mark its item done (`orca bot item done`, with or without `--force`) before the PR is merged or closed (earlier ticket chats ended seconds after their item was forced done). The one exception is the context handoff in Context hygiene, where the EM opens the new chat and this one stays open.
+- Never end, close or replace the ticket's chat while its pull request is open, and never mark its item done (`orca bot item done`, with or without `--force`) before the PR is merged or closed (earlier ticket chats ended seconds after their item was forced done).
 - Never edit your own SOUL.md, skills or scripts, or another bot's. A change is a pull request against `orca/` for human review.

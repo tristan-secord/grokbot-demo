@@ -111,12 +111,13 @@ grep -q "Never check out the repository inside your home folder" "$em/SOUL.md" &
 grep -q "never run \`gh pr merge\`, never approve or request changes on a pull request, never change branch protection" "$em/SOUL.md" && grep -q "No cap on tickets in flight" "$em/SOUL.md" && grep -q "goes to the Developer bot by handoff" "$em/SOUL.md" && ok "EM SOUL keeps merge, review, branch protection, cap and handoff rules" || bad "kept EM rules changed"
 
 
-# ENG-52: context hygiene (state notes at milestones, fresh chat past about 150K tokens) in the Developer, Reviewer and EM SOULs.
-for soul in "$em/SOUL.md" "$dev/SOUL.md" "$t/../../bots/reviewer/SOUL.md"; do
+# ENG-52: context hygiene (state notes at milestones, stay under about 150K tokens in the same chat) in every bot SOUL.
+for soul in "$t"/../../bots/*/SOUL.md; do
   grep -q "^## Context hygiene" "$soul" && grep -q "\*\*Done\*\*, \*\*Decisions\*\*, \*\*Next\*\*, \*\*Open questions\*\*" "$soul" && grep -q "Past about 150K tokens" "$soul" && ok "context hygiene rule in $(basename "$(dirname "$soul")")" || bad "context hygiene rule missing in $soul"
+  grep -qi "do not open a new chat for it" "$soul" && ok "no fresh-chat handoff in $(basename "$(dirname "$soul")")" || bad "fresh-chat wording in $soul"
 done
 grep -q "Compact after each planning session or handoff batch" "$em/SOUL.md" && ok "EM compacts after planning sessions and handoff batches" || bad "EM compaction rule missing"
-grep -q "context handoff" "$dev/SOUL.md" && grep -q "context handoff" "$em/SOUL.md" && grep -q "context handoff" "$t/../../skills/ticket-work/SKILL.md" && grep -q "context handoff" "$t/../../skills/ticket-dispatch/SKILL.md" && ok "Developer context handoff goes through the EM in SOULs and skills" || bad "context handoff wording missing"
+! grep -rq "context handoff" "$t/../../bots" "$t/../../skills" && ok "no Developer context-handoff exception" || bad "context handoff exception still present"
 
 rm -rf "$bin" "$st" "$root"
 exit $fail
