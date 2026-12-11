@@ -32,9 +32,9 @@ output "ssh_tunnel_command" {
   value       = "gcloud compute ssh ${google_compute_instance.orca.name} --project ${var.project_id} --zone ${var.zone} --tunnel-through-iap -- -N -L ${var.orca_port}:127.0.0.1:${var.orca_port}"
 }
 
-output "user_docs_buckets" {
-  description = "ENG-53: EM name to bucket name."
-  value       = { for k, b in google_storage_bucket.user_docs : k => b.name }
+output "bot_status_update_buckets" {
+  description = "ENG-53: user name to bucket name."
+  value       = { for k, b in google_storage_bucket.bot_status_updates : k => b.name }
 }
 
 output "chief_of_staff_reader_email" {

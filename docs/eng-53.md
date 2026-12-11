@@ -6,22 +6,22 @@ Ticket: https://linear.app/tristan-secord/issue/ENG-53/gcs-bucket-per-user-for-b
 
 ## Where it lives
 
-The Terraform is `infra/orca-poc/storage.tf`, with the input `user_doc_buckets` in `infra/orca-poc/variables.tf` and two outputs in `infra/orca-poc/outputs.tf`. It sits in `infra/orca-poc`, not `infra/harness`, because each user later gets a VM and an Orca Terraform apply there (owner decision, via the EM). It is not applied yet.
+The Terraform is `infra/orca-poc/storage.tf`, with the input `bot_status_update_buckets` in `infra/orca-poc/variables.tf` and two outputs in `infra/orca-poc/outputs.tf`. It sits in `infra/orca-poc`, not `infra/harness`, because each user later gets a VM and an Orca Terraform apply there (owner decision, via the EM). It is not applied yet.
 
 ## What it creates
 
-- **One bucket per human user**, named `<em_name>-user-docs`, one per entry in `user_doc_buckets` (a map of EM name to `"user:<Google account>"`). The EM name replaces the project id in the name (owner decision). Uniform bucket-level access, public access prevention enforced, versioning on, noncurrent versions deleted after 30 days, label `em=<em_name>`.
+- **One bucket per human user**, named `<users_name>-bot-status-updates`, one per entry in `bot_status_update_buckets` (a map of user name to `"user:<Google account>"`). The bucket is named after the user, not the EM or the project (owner decision). User names are lowercase letters, digits and dashes, at most 44 characters, so the bucket name stays within 63. Uniform bucket-level access, public access prevention enforced, versioning on, noncurrent versions deleted after 30 days, label `user=<users_name>`.
 - **User write:** the user in the entry gets `roles/storage.objectAdmin` on their own bucket only, so they can create, overwrite, delete and list. No user can read another user's bucket.
 - **Chief of staff reader:** a new service account `chief-of-staff-reader` with `roles/storage.objectViewer` on every user bucket and nothing else (owner decision). It is reserved: no key is created and nothing uses it until the Chief of staff bot is wired up.
 
-Adding or removing a user is a pull request that edits `user_doc_buckets` in `terraform.tfvars` (see `terraform.tfvars.example`). The default is `{}`, so applying with no entries creates only the service account. `force_destroy = false`: removing a user whose bucket still holds objects fails until someone empties it on purpose.
+Adding or removing a user is a pull request that edits `bot_status_update_buckets` in `terraform.tfvars` (see `terraform.tfvars.example`). The default is `{}`, so applying with no entries creates only the service account. `force_destroy = false`: removing a user whose bucket still holds objects fails until someone empties it on purpose.
 
 ## Path layout
 
 Every object is Markdown (`text/markdown`) unless noted. Dates are `YYYY-MM-DD` in UTC. Names are lowercase with dashes.
 
 ```
-gs://<em_name>-user-docs/
+gs://<users_name>-bot-status-updates/
   status/<YYYY-MM-DD>.md        one status note per day; rewriting the same day replaces it (the old copy stays as a noncurrent version for 30 days)
   docs/<topic>.md               longer living docs (design notes, how-tos); <topic> is a dash-case name
   docs/<topic>/<page>.md        optional sub-pages for a large topic
@@ -33,7 +33,7 @@ Rules for writers:
 - `status/<YYYY-MM-DD>.md` starts with `# Status <YYYY-MM-DD>` and stays short: what moved, what is blocked, what is next.
 - No secrets, keys or customer data. Anything meant for the whole team goes in the repo or Linear instead.
 
-Example: `gs://example-em-user-docs/status/2026-12-11.md`.
+Example: `gs://example-user-bot-status-updates/status/2026-12-11.md`.
 
 ## Not in this ticket
 

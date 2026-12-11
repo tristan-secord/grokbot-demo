@@ -131,18 +131,18 @@ variable "gh_sha256" {
   }
 }
 
-variable "user_doc_buckets" {
-  description = "ENG-53: one status/docs bucket per human user, keyed by that user's EM name (the bucket is <em_name>-user-docs). Value is the user who may write, as \"user:<Google account>\". Adding or removing a user is a pull request."
+variable "bot_status_update_buckets" {
+  description = "ENG-53: one bot status updates bucket per human user, keyed by the user's name (the bucket is <users_name>-bot-status-updates). Value is the user who may write, as \"user:<Google account>\". Adding or removing a user is a pull request."
   type        = map(string)
   default     = {}
 
   validation {
-    condition     = alltrue([for k in keys(var.user_doc_buckets) : can(regex("^[a-z0-9][a-z0-9-]{0,40}[a-z0-9]$", k))])
-    error_message = "Each key must be an EM name in lowercase letters, digits and dashes (2-42 characters), so <em_name>-user-docs is a valid bucket name."
+    condition     = alltrue([for k in keys(var.bot_status_update_buckets) : can(regex("^[a-z0-9][a-z0-9-]{0,42}[a-z0-9]$", k))])
+    error_message = "Each key must be a user name in lowercase letters, digits and dashes (2-44 characters), so <users_name>-bot-status-updates is a valid bucket name (63 characters at most)."
   }
 
   validation {
-    condition     = alltrue([for v in values(var.user_doc_buckets) : can(regex("^user:[^@\\s]+@[^@\\s]+$", v))])
+    condition     = alltrue([for v in values(var.bot_status_update_buckets) : can(regex("^user:[^@\\s]+@[^@\\s]+$", v))])
     error_message = "Each value must be \"user:<Google account>\"."
   }
 }
