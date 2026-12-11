@@ -68,5 +68,5 @@ A human merges.
 ## Rollout
 
 The templates, the `agent-dispatch` skill, the watchdog and the kill switch ship in this pull request.
-Nothing runs until a human creates the environment and the agent (`grokbot/managed-agents/README.md`).
+Nothing runs until a human creates the environment and the agent (`grokbot/skills/agent-dispatch.md`).
 To turn it off, follow `docs/grokbot/kill-switch.md`.
