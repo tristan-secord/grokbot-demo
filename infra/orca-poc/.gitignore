@@ -6,4 +6,5 @@ tfplan
 backend.hcl
 terraform.tfvars
 *.auto.tfvars
+!developers.auto.tfvars
 crash.log

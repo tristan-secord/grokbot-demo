@@ -130,3 +130,27 @@ variable "gh_sha256" {
     error_message = "gh_sha256 must be 64 lowercase hex characters."
   }
 }
+
+variable "developers" {
+  description = "Human users of the Orca POC, as user name => { google_account = \"user:name@domain\", github_login = optional GitHub login }. The user name is used in per-user resource names, e.g. the <users_name>-bot-status-updates bucket (ENG-53). Set in developers.auto.tfvars (committed); adding a user is a pull request."
+  type = map(object({
+    google_account = string
+    github_login   = optional(string)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for k in keys(var.developers) : can(regex("^[a-z0-9]([a-z0-9-]{0,42}[a-z0-9])?$", k))])
+    error_message = "Each user name must be 1-44 characters of lowercase letters, digits and hyphens, and start and end with a letter or digit, so <users_name>-bot-status-updates is a valid bucket name (63 characters at most)."
+  }
+
+  validation {
+    condition     = alltrue([for d in values(var.developers) : can(regex("^user:[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", d.google_account))])
+    error_message = "Each google_account must be a Google account in IAM member form, \"user:name@domain\"."
+  }
+
+  validation {
+    condition     = alltrue([for d in values(var.developers) : d.github_login == null || can(regex("^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$", d.github_login))])
+    error_message = "Each github_login, when set, must be a valid GitHub login (1-39 letters, digits or single hyphens)."
+  }
+}
