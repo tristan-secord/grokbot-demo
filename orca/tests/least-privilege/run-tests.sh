@@ -90,6 +90,7 @@ need orca-em "bash bin/next-ticket.sh"
 need director-of-engineering "git pull --ff-only"
 need director-of-engineering "node orca/scripts/apply.mjs --plan"
 need director-of-engineering "bash bin/orca-changes.sh --record abc"
+need director-of-engineering "bash bin/orca-changes.sh --offered x"
 need director-of-engineering "orca bot create --offer --name x"
 need director-of-engineering "orca orchestration worker-start --spec x"
 
