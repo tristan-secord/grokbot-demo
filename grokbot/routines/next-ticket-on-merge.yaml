@@ -1,0 +1,28 @@
+name: next-ticket-on-merge
+bots:
+  - Platform EM BOT
+  - Trading Core EM BOT
+enabled: false
+trigger:
+  type: github
+  event: pull_request.closed
+  merged: true
+  repo: tristan-secord/grokbot-demo
+filter:
+  - The PR was merged.
+  - The PR's Ticket line links a Linear ticket.
+  - That ticket's Linear project is in {{bot.linear_projects}}.
+limits:
+  - Dispatch only tickets assigned to {{dev.linear_user}}.
+  - One live session per ticket.
+prompt: |
+  Check these first. If any fails, stop silently.
+  1. The PR was merged.
+  2. Read the PR's Ticket line. It links a Linear ticket.
+  3. Look up that ticket in Linear. Its project is in {{bot.linear_projects}}. Never filter on the ENG- prefix.
+  Then, as {{bot.title}}:
+  - Re-read the ticket's Slack thread and Linear comments.
+  - If QA has tested - pass or tested - skipped, set the ticket to Done.
+  - Find tickets in the same project that just became unblocked and are assigned to {{dev.linear_user}}.
+  - Claim each one and dispatch it with agent-dispatch. Skip any ticket that already has a live session.
+  - Post each dispatch in that ticket's Slack thread, per slack-ticket-threads.

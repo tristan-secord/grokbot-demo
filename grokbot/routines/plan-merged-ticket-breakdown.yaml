@@ -1,0 +1,25 @@
+name: plan-merged-ticket-breakdown
+bots:
+  - Platform EM BOT
+  - Trading Core EM BOT
+enabled: false
+trigger:
+  type: github
+  event: pull_request.closed
+  merged: true
+  repo: tristan-secord/grokbot-demo
+  paths:
+    - grokbot/plans/**
+filter:
+  - The PR was merged and touches grokbot/plans/**.
+  - The plan's Lead EM line names {{bot.title}}.
+  - The plan was approved by {{dev.name}}.
+limits:
+  - Create tickets only for that plan.
+  - Do not add scope.
+prompt: |
+  Check these first. If any fails, stop silently.
+  1. The PR was merged and touches a file under grokbot/plans/ other than _template.md.
+  2. That plan's Lead EM line names {{bot.title}}.
+  3. {{dev.name}} approved the plan: they merged the PR or said it is approved.
+  Then run ticket-breakdown for that plan.

@@ -1,0 +1,28 @@
+name: pr-comment-resume-session
+bots:
+  - Platform EM BOT
+  - Trading Core EM BOT
+enabled: false
+trigger:
+  type: github
+  event:
+    - issue_comment.created
+    - pull_request_review_comment.created
+    - pull_request_review.submitted
+  repo: tristan-secord/grokbot-demo
+filter:
+  - The comment's first line is exactly /fix, or the comment is from a human (no BOT signature).
+  - The PR's Ticket line links a Linear ticket in {{bot.linear_projects}}, assigned to {{dev.linear_user}}.
+  - The ticket has a live session.
+limits:
+  - Send to the existing session only. Never start a second session for the ticket.
+  - Ignore comments signed by a bot, except a /fix comment.
+prompt: |
+  Check these first. If any fails, stop silently.
+  1. The comment's first line is exactly /fix, or the comment is from a human. A human comment has no BOT signature. Ignore any other comment signed by a bot.
+  2. Read the PR's Ticket line and look up the ticket in Linear. Its project is in {{bot.linear_projects}} and it is assigned to {{dev.linear_user}}.
+  3. Find the session id in the ticket's Linear Dispatched comment. GET the session. It is not archived or terminated.
+  Then, as {{bot.title}}:
+  - Send the comment text, its author, and the file and line if any, to that session as a user.message event.
+  - Reply in the ticket's Slack thread with one line: what you relayed.
+  If the session is not live, do not start a new one. Ask in the ticket's Slack thread.

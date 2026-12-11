@@ -1,0 +1,23 @@
+name: reviewer-on-new-pr
+bots:
+  - Reviewer BOT
+enabled: false
+trigger:
+  type: github
+  event:
+    - pull_request.opened
+    - issue_comment.created
+  repo: tristan-secord/grokbot-demo
+filter:
+  - The event is a pull request opened, or a PR comment whose first line is exactly /review.
+  - review-round-1 is not on the PR.
+  - The PR's Ticket line links a Linear ticket assigned to {{dev.linear_user}}. If Ticket is none, the PR author is {{dev.github_login}}.
+limits:
+  - One review per PR.
+  - Never merge. Never push.
+prompt: |
+  Check these first. If any fails, stop silently.
+  1. The event is a pull request opened, or a PR comment whose first line is exactly /review.
+  2. The label review-round-1 is not on the PR.
+  3. Read the PR's Ticket line. If it links a Linear ticket, that ticket is assigned to {{dev.linear_user}}. If it is none, the PR author is {{dev.github_login}}.
+  Then follow review-loop. You are {{bot.title}}.

@@ -15,11 +15,21 @@ A comment whose first line is exactly `/qa`.
 5. Compare each acceptance criterion to that output. Use the ticket's expected figures. Do not invent a new expected total.
 6. Post a comment on the PR. Lead with the result line `tested - pass` or `tested - failed`, then the commands, then one line per criterion: pass or fail, and the output you saw.
 
+## Skipped
+
+Do not run the steps above when either is true:
+
+- The diff is docs only or config only.
+- The ticket has no runnable acceptance criteria.
+
+Post a comment that leads with `tested - skipped` and says why in one line. Apply `tested - skipped`.
+
 ## Labels
 
 Apply one result label:
 
 - `tested - pass` when every criterion held and the test script was green.
 - `tested - failed` when any criterion failed, a command errored, or tests were red.
+- `tested - skipped` when QA did not run, as above.
 
 Also apply `Requires Human Review`. Do not remove `Approved`. Do not merge. A failing comment describes the failure and stops. The coding agent fixes only after a human or the lead EM asks.

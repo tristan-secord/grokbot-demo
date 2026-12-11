@@ -12,6 +12,7 @@ const LABEL_NAMES = [
   "Requires Human Review",
   "tested - pass",
   "tested - failed",
+  "tested - skipped",
 ];
 
 const FRONTMATTER_KEYS = ["name", "title", "role", "services", "skills", "triggers"] as const;
@@ -97,9 +98,10 @@ describe("grokbot config", () => {
     expect(projects).toContain("Position Alerts");
     expect(projects).toContain("Consulted EMs");
     expect(projects).toContain("Plan link");
-    expect(projects).toContain("Alerts EM");
-    expect(projects).toContain("Portfolio EM");
-    expect(projects).toContain("Market Data EM");
+    expect(projects).toContain("GrokBot POC");
+    expect(projects).toContain("Platform EM BOT");
+    expect(projects).toContain("superseded");
+    expect(projects).toContain("parked");
     expect(projects).toContain("planning");
   });
 

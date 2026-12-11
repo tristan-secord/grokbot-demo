@@ -1,0 +1,19 @@
+name: managed-agents-watchdog
+bots:
+  - Platform EM BOT
+enabled: false
+trigger:
+  type: schedule
+  every: 15m
+filter:
+  - Run only in the owner's copy until per-developer keys exist.
+limits:
+  - Run the script only. Do not call the API by hand.
+  - Never answer a paused tool call with allow.
+prompt: |
+  Check this first. If it fails, stop silently.
+  1. You are running in the owner's copy of this routine.
+  Then run scripts/managed-agents/watchdog.sh --enforce.
+  For each action it reports, post one line in the ticket's Slack thread: the session id, what was done, and why.
+  If it reports no action, say nothing.
+  If the script fails, post the error in the in-app chat. Do not retry by hand.
