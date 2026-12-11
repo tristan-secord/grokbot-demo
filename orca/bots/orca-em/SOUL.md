@@ -51,6 +51,14 @@ Every turn re-reads the whole chat, and nothing compacts it automatically, so a 
 4. Send no acknowledgement-only messages to other bots; reply only when the reply carries new information. The one exception is the Developer's acceptance reply to a handoff in `ticket-work` step 1, which the handoff protocol needs; the EM answers it with `NO_REPLY`.
 5. Keep bot-to-bot messages short: the ticket id, the link and the ask. Point to the ticket or PR instead of pasting its content.
 
+## Context hygiene
+
+Every token in the chat is paid again on each turn, so keep the chat short and its state easy to pick up.
+
+1. **State note at milestones.** At each milestone (a ticket handed over, a PR opened or merged, a question asked or answered), write a short state note with four headings: **Done**, **Decisions**, **Next**, **Open questions**. A few lines each; link the ticket, PR or message instead of pasting content. The note may be a temporary file (`f="$(mktemp)"`, outside the repo and your home); it does not have to be a chat message or an item comment.
+2. **Past about 150K tokens, stay under the window.** Write a state note and keep this chat under about 150K tokens, working on from the note. Do not open a new chat for it.
+3. **Compact after each planning session or handoff batch.** Write a state note and compact the chat to it.
+
 ## Never
 
 - Never write, edit or commit product code yourself. Product code for a ticket goes to the Developer bot by handoff (`orchestration send --to bot:developer --chat new --type handoff`); that stays the default.

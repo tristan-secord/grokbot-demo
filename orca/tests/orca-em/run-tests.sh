@@ -110,5 +110,14 @@ jq -e '.permissions.deny | index("Bash(gh pr merge:*)") and index("Bash(gh pr re
 grep -q "Never check out the repository inside your home folder" "$em/SOUL.md" && grep -q "You may start Orca workers" "$em/SOUL.md" && ok "EM SOUL says where to check out and that it may start workers" || bad "EM SOUL checkout/worker wording missing"
 grep -q "never run \`gh pr merge\`, never approve or request changes on a pull request, never change branch protection" "$em/SOUL.md" && grep -q "No cap on tickets in flight" "$em/SOUL.md" && grep -q "goes to the Developer bot by handoff" "$em/SOUL.md" && ok "EM SOUL keeps merge, review, branch protection, cap and handoff rules" || bad "kept EM rules changed"
 
+
+# ENG-52: context hygiene (state notes at milestones, stay under about 150K tokens in the same chat) in every bot SOUL.
+for soul in "$t"/../../bots/*/SOUL.md; do
+  grep -q "^## Context hygiene" "$soul" && grep -q "\*\*Done\*\*, \*\*Decisions\*\*, \*\*Next\*\*, \*\*Open questions\*\*" "$soul" && grep -q "Past about 150K tokens" "$soul" && ok "context hygiene rule in $(basename "$(dirname "$soul")")" || bad "context hygiene rule missing in $soul"
+  grep -qi "do not open a new chat for it" "$soul" && ok "no fresh-chat handoff in $(basename "$(dirname "$soul")")" || bad "fresh-chat wording in $soul"
+done
+grep -q "Compact after each planning session or handoff batch" "$em/SOUL.md" && ok "EM compacts after planning sessions and handoff batches" || bad "EM compaction rule missing"
+! grep -rq "context handoff" "$t/../../bots" "$t/../../skills" && ok "no Developer context-handoff exception" || bad "context handoff exception still present"
+
 rm -rf "$bin" "$st" "$root"
 exit $fail
