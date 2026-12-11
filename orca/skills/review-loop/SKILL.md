@@ -25,7 +25,7 @@ gh pr checks <n> -R "$REPO"
 
 Read other files at the head commit with `gh api "repos/$REPO/contents/<path>?ref=<headRefOid>" -H "Accept: application/vnd.github.raw"`. Read the root README on the base branch for the cost-basis rules.
 
-If `review-round-1` is already on the pull request, stop and tell the requester. Do not run the skills again and do not post a fix request. The one exception: your owner says in chat "re-review". Then remove the old verdict labels you applied (`review-round-1`, `Approved`, `Requires Human Review`) with `gh pr edit --remove-label` first, and review the current head commit once.
+If `review-round-1` is already on the pull request, stop and tell the requester. Do not run the skills again and do not post a fix request. The one exception is your owner saying "re-review" in chat: follow `skills/review-loop/reference.md`, section A.
 
 If the pull request is a draft, stop and say so.
 
@@ -55,7 +55,7 @@ Rules for the review body:
 - It starts with `**Reviewer (Orca bot)**:` because these comments post under your owner's GitHub login. Humans must be able to tell them from his own.
 - The last line is exactly the hidden marker `<!-- reviewer-bot sha=<full head SHA> -->`. The scheduled sweep uses it to see that this commit was reviewed. Never leave it out.
 - If there are no inline findings, send `"comments": []`.
-- If GitHub refuses an inline line, put that finding in the body as `path:line: text` and post again. Never fall back to `APPROVE` or `REQUEST_CHANGES`.
+- If GitHub refuses an inline line: reference.md, section B. Never fall back to `APPROVE` or `REQUEST_CHANGES`.
 
 ## The verdict
 
@@ -70,7 +70,7 @@ If nothing is blocking:
 /qa
 ```
 
-  Post it with `gh pr comment <n> -R "$REPO" --body "/qa"`. Then, only if `orca-ide bot list` shows a bot named `qa`, hand off: `orca-ide orchestration send --to bot:qa --type handoff --subject "PR <n>" --body "<PR url>"`. If there is no `qa` bot, skip the handoff and say so.
+  Post it with `gh pr comment <n> -R "$REPO" --body "/qa"`, then the QA handoff in reference.md, section C.
 
 If anything is blocking:
 
