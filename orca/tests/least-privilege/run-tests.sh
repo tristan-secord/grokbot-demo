@@ -9,10 +9,13 @@ t="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; bots="$t/../../bots"
 fail=0; ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; fail=1; }
 
 deny_has() { jq -e --arg r "$2" '.permissions.deny // [] | index($r)' "$1" >/dev/null; }
-# True when a deny rule blocks this Bash command: the whole Bash tool, an exact rule or a `prefix:*` rule.
+# True when a deny rule blocks this Bash command: the whole Bash tool, an exact rule, a `prefix:*` rule
+# or a glob rule where `*` matches any text (Claude Code 2.1 matches `*` anywhere in a Bash rule).
 bash_denied() {
   jq -e --arg c "$2" '.permissions.deny // [] | any(. as $r | $r == "Bash" or $r == "Bash(\($c))"
-    or ($r | test("^Bash\\(.*:\\*\\)$")) and ($c | startswith($r[5:-3])))' "$1" >/dev/null
+    or (($r | test("^Bash\\(.*:\\*\\)$")) and ($c | startswith($r[5:-3])))
+    or (($r | test("^Bash\\(.*\\*.*\\)$")) and ($r | test(":\\*\\)$") | not)
+        and ($c | test("^" + ($r[5:-1] | gsub("(?<x>[.+?^${}()|\\[\\]\\\\])"; "\\\(.x)") | gsub("\\*"; ".*")) + "$"))))' "$1" >/dev/null
 }
 
 # Credential and key files no bot reads with its file tools (the CLIs that need them read them themselves).
@@ -87,6 +90,24 @@ need orca-em "orca linear comment ENG-1 --body x"
 need orca-em "orca linear status ENG-1 in-progress"
 need orca-em "orca orchestration worker-start --spec x"
 need orca-em "bash bin/next-ticket.sh"
+# ENG-73: read-only gh for the EM; gh api may read but never write.
+for c in "gh pr view 1" "gh pr list" "gh pr checks 1" "gh pr diff 1" "gh issue view 1" "gh issue list" \
+         "gh run view 1" "gh run list" "gh label list" "gh repo view tristan-secord/kiid" \
+         "gh api repos/tristan-secord/kiid/contents/cloud/terraform" \
+         "gh api repos/tristan-secord/kiid/contents/cloud/terraform/main.tf -H 'Accept: application/vnd.github.raw'"; do
+  need orca-em "$c"
+done
+for c in "gh pr merge 1" "gh pr review 1 --approve" "gh pr close 1" "gh pr ready 1" "gh secret list" "gh auth token" \
+         "git push origin dev/x" "git clone https://github.com/tristan-secord/kiid" "gh repo clone tristan-secord/kiid" \
+         "gh repo create x" "gh repo delete tristan-secord/kiid" "gh repo edit tristan-secord/kiid" "gh repo fork tristan-secord/kiid" \
+         "gh api -X POST repos/tristan-secord/kiid/issues" "gh api repos/tristan-secord/kiid/issues -XPOST" \
+         "gh api --method=DELETE repos/tristan-secord/kiid" "gh api repos/tristan-secord/kiid --method PATCH" \
+         "gh api repos/tristan-secord/kiid/issues -f title=x" "gh api repos/tristan-secord/kiid/issues -iF title=x" "gh api -iXPOST repos/tristan-secord/kiid/issues" "gh api repos/tristan-secord/kiid -iif x=y" \
+         "gh api repos/tristan-secord/kiid/issues --field title=x" "gh api repos/tristan-secord/kiid/issues --raw-field title=x" \
+         "gh api repos/tristan-secord/kiid/issues '-ftitle=x'" "gh api repos/tristan-secord/kiid/issues --input body.json" \
+         "gh api graphql -f query=x"; do
+  bash_denied "$bots/orca-em/.claude/settings.json" "$c" && ok "orca-em: denies \`$c\`" || bad "orca-em: allows \`$c\`"
+done
 need director-of-engineering "git pull --ff-only"
 need director-of-engineering "node orca/scripts/apply.mjs --plan"
 need director-of-engineering "bash bin/orca-changes.sh --record abc"

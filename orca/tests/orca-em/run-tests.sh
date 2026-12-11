@@ -102,9 +102,16 @@ grep -q "tidying never closes a chat" "$skills/ticket-dispatch/SKILL.md" && ok "
 # --- ENG-50: same repo and worker access as the Developer; kept rules unchanged
 em="$t/../../bots/orca-em"; dev="$t/../../bots/developer"
 jq -e '(.permissions.deny | index("Bash(orca orchestration worker-start:*)")) == null' "$em/.claude/settings.json" >/dev/null && ok "EM settings allow worker-start" || bad "EM still denies worker-start"
-diff <(jq -S '[.permissions.deny[] | select(test("^Bash\\((gh repo|gh api|git clone|git worktree|git push|orca orchestration)"))] | sort' "$em/.claude/settings.json") \
-     <(jq -S '[.permissions.deny[] | select(test("^Bash\\((gh repo|gh api|git clone|git worktree|git push|orca orchestration)"))] | sort' "$dev/.claude/settings.json") >/dev/null \
-  && ok "EM repo, push and worker permissions match the Developer's" || bad "EM repo/worker permissions differ from the Developer's"
+# gh repo and gh api differ on purpose since ENG-73 (read-only gh for the EM); checked below.
+diff <(jq -S '[.permissions.deny[] | select(test("^Bash\\((git clone|git worktree|git push|orca orchestration)"))] | sort' "$em/.claude/settings.json") \
+     <(jq -S '[.permissions.deny[] | select(test("^Bash\\((git clone|git worktree|git push|orca orchestration)"))] | sort' "$dev/.claude/settings.json") >/dev/null \
+  && ok "EM clone, push and worker permissions match the Developer's" || bad "EM clone/push/worker permissions differ from the Developer's"
+# --- ENG-73: read-only gh moves from deny to allow; gh api keeps every write flag denied
+jq -e '.permissions.deny | (index("Bash(gh api:*)") == null) and (index("Bash(gh repo:*)") == null)' "$em/.claude/settings.json" >/dev/null && ok "EM no longer denies all of gh api and gh repo" || bad "EM still denies gh api or gh repo outright"
+jq -e '.permissions.allow as $a | ["gh pr view","gh pr list","gh pr checks","gh pr diff","gh issue view","gh issue list","gh run view","gh run list","gh label list","gh repo view"] | all(. as $c | $a | index("Bash(\($c):*)"))' "$em/.claude/settings.json" >/dev/null \
+  && jq -e '.permissions.allow | index("Bash(gh api repos/tristan-secord/*)")' "$em/.claude/settings.json" >/dev/null && ok "EM allows the read-only gh commands" || bad "EM read-only gh allow list incomplete"
+jq -e '.permissions.deny as $d | ["-X","--method","-f","-F","--field","--raw-field","--input","-iX","-if","-iF","-ii"] | all(. as $f | $d | index("Bash(gh api *\($f)*)"))' "$em/.claude/settings.json" >/dev/null && ok "EM denies gh api write flags" || bad "EM gh api write-flag denies missing"
+jq -e '.permissions.deny as $d | ["gh pr merge","gh pr review","gh pr close","gh pr ready","gh secret","gh auth","git push","git clone","gh repo clone","gh repo create","gh repo delete","gh repo edit"] | all(. as $c | $d | index("Bash(\($c):*)"))' "$em/.claude/settings.json" >/dev/null && ok "EM still denies merge, review, close, ready, secret, auth, push, clone and repo writes" || bad "EM kept denies missing"
 jq -e '.permissions.deny | index("Bash(gh pr merge:*)") and index("Bash(gh pr review:*)")' "$em/.claude/settings.json" >/dev/null && ok "EM settings still deny merge and review" || bad "EM merge/review deny missing"
 ! grep -q "never check out the repository in your home\|Never start Orca workers yourself" "$em/SOUL.md" && ok "EM SOUL no longer forbids checkout and workers" || bad "old EM never-rules left"
 grep -q "Never check out the repository inside your home folder" "$em/SOUL.md" && grep -q "You may start Orca workers" "$em/SOUL.md" && ok "EM SOUL says where to check out and that it may start workers" || bad "EM SOUL checkout/worker wording missing"
