@@ -10,7 +10,7 @@ The files were copied from the live bots on 2026-12-09 (ENG-29). ENG-45 merged t
 orca/
   README.md
   bots/<bot>/
-    definition.json     name in Orca, live folder name, agent, skills
+    definition.json     name in Orca, live folder name, agent, skills, connectors
     SOUL.md             who the bot is and how it works
     bin/                helper scripts and their config
     .claude/settings.json
@@ -33,10 +33,12 @@ orca/
 `definition.json`:
 
 ```json
-{ "name": "Orca EM", "serverFolder": "alerts-em", "agent": "claude", "skills": ["project-lead", "ticket-breakdown", "ticket-dispatch"] }
+{ "name": "Orca EM", "serverFolder": "alerts-em", "agent": "claude", "skills": ["project-lead", "ticket-breakdown", "ticket-dispatch"], "connectors": ["github", "linear"] }
 ```
 
-`name` is the bot's name in Orca, which is how the script finds the bot. `serverFolder` is the folder the bot has on the current server; on another server the script finds the folder by the bot's id in `bot.json`.
+`name` is the bot's name in Orca, which is how the script finds the bot.
+
+`connectors` (optional) lists the Orca connectors the bot uses: any of `slack`, `linear`, `github`, `google`. The script stops with an error on any other value or a duplicate, even with `--plan`. It never connects a connector: Orca sets connectors per bot, and each needs the owner to press Connect on a card. The script prints the list for every bot, under "Connectors each bot expects". `definition.json` stays in the repo, so the list is not written into the bot folder. Each bot's SOUL.md repeats the list in a `## Connectors` section ("Your connectors: ..." or "My connectors: ...") with the rule: on the bot's first run, and whenever a task needs a listed service that `orca bot connectors` shows as not connected, the bot runs `orca bot connectors --offer <service>` one service at a time and waits for the owner; it never asks for a token. `test/orca.test.ts` checks that the SOUL list and `definition.json` agree. Today: Orca EM and Developer `github`, `linear`; Reviewer and Director of Engineering `github`; Researcher none. `serverFolder` is the folder the bot has on the current server; on another server the script finds the folder by the bot's id in `bot.json`.
 
 An automation file:
 
@@ -108,9 +110,7 @@ On the VM, with Orca 1.4.299 running headless (`orca serve`), signed in as the p
    ```
    It clones grokbot-demo to `/var/lib/orca/workspace/grokbot-demo` for the Developer's workers and the Director's precheck (git identity, `gh` credential helper, a `pre-push` hook that refuses `main`) and registers it as an Orca project. It also connects Orca's Linear from `/etc/orca/secrets.env` if needed, and writes the Reviewer's sweep start date (`bin/pending-prs.conf`, `REVIEW_SINCE`, default now) once. Without that date the sweep's precheck refuses to run. The Reviewer does not exist yet at this point, so run it again after you accept the Reviewer's card (step 4c).
 4c. Within 10 minutes the Director's precheck finds the missing bots and the Director offers a Create bot card for each in its chat. Press **Create bot** on each. The next check applies each new bot's files and automations, and the Director reports. Then run `sudo bash orca/scripts/server-setup.sh` again for the Reviewer's sweep date.
-5. Connect each bot's accounts in the Orca app, once:
-   - Orca EM: GitHub and Linear.
-   - Reviewer: GitHub.
+5. Connect each bot's connectors, once. The apply output lists them per bot under "Connectors each bot expects" (from `connectors` in `definition.json`). On its first run each bot offers its missing ones with `orca bot connectors --offer <service>`; the owner presses Connect on each card. The script cannot do this step.
 
    The automations only fire where the Orca GitHub app is installed on `tristan-secord/grokbot-demo` and the Orca Linear app is installed for team ENG.
 6. Run `node orca/scripts/apply.mjs --plan` again. Every bot should show `0 new, 0 changed` and every automation `unchanged`.

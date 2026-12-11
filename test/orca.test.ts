@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const orcaDir = path.join(root, "orca");
 const apply = path.join(orcaDir, "scripts", "apply.mjs");
 
-type Definition = { name: string; serverFolder: string; agent: string; skills: string[] };
+type Definition = { name: string; serverFolder: string; agent: string; skills: string[]; connectors?: string[] };
 type Automation = {
   name: string;
   bot: string;
@@ -121,6 +121,37 @@ describe("orca definitions", () => {
       "ticket text",
     ]) {
       expect(skill, needle).toContain(needle);
+    }
+  });
+
+  it("lists each bot's Orca connectors, from the known services, and the same list in its SOUL.md", () => {
+    const expected: Record<string, string[]> = {
+      developer: ["github", "linear"],
+      "director-of-engineering": ["github"],
+      "orca-em": ["github", "linear"],
+      researcher: [],
+      reviewer: ["github"],
+    };
+    for (const [dir, def] of definitions) {
+      expect(def.connectors, dir).toEqual(expected[dir]);
+      const soul = readFileSync(path.join(orcaDir, "bots", dir, "SOUL.md"), "utf8");
+      const line = soul.match(/^(?:Your|My) connectors: (.*?)\./m);
+      expect(line, dir).not.toBeNull();
+      const listed = line![1] === "none" ? [] : line![1]!.split(", ").map((s) => s.replace(/^`|`$/g, ""));
+      expect(listed, dir).toEqual(def.connectors);
+    }
+  });
+
+  it("tells every bot with a shell to offer missing connectors one at a time and never ask for tokens", () => {
+    for (const dir of botDirs.filter((d) => !deniesBash(d))) {
+      const soul = readFileSync(path.join(orcaDir, "bots", dir, "SOUL.md"), "utf8");
+      const section = soul.match(/\n## Connectors\n[\s\S]*?(?=\n## )/)?.[0];
+      expect(section, dir).toBeDefined();
+      for (const needle of ["first run", "`orca bot connectors` shows as not connected", "`orca bot connectors --offer <service>`", "one service at a time", "ask for a token", "`apply.mjs` cannot"]) {
+        expect(section, `${dir}: ${needle}`).toContain(needle);
+      }
+      // The section sits before Token saving, so that section stays identical across bots.
+      expect(soul.indexOf("\n## Connectors\n"), dir).toBeLessThan(soul.indexOf("\n## Token saving\n"));
     }
   });
 
@@ -441,6 +472,60 @@ describe("orca/scripts/apply.mjs", () => {
     const clear: string[] = run("editArgs", auto, savedModel, "/d");
     expect(clear[clear.indexOf("--agent") + 1]).toBe("bot");
     expect(run("editArgs", auto, saved, "/d")).not.toContain("--agent");
+  });
+
+  it("validates connectors: known services only, no duplicates, an array if present", () => {
+    const validate = (def: unknown): string[] =>
+      JSON.parse(
+        execFileSync(
+          "node",
+          ["--input-type=module", "-e", `import { validateDefinition } from ${JSON.stringify(apply)}; process.stdout.write(JSON.stringify(validateDefinition(JSON.parse(process.argv[1]))));`, JSON.stringify(def)],
+          { encoding: "utf8" },
+        ),
+      );
+    expect(validate({ dir: "a" })).toEqual([]);
+    expect(validate({ dir: "a", connectors: [] })).toEqual([]);
+    expect(validate({ dir: "a", connectors: ["slack", "linear", "github", "google"] })).toEqual([]);
+    expect(validate({ dir: "a", connectors: ["gitlab"] })).toEqual(['a: unknown connector "gitlab" (known: slack, linear, github, google)']);
+    expect(validate({ dir: "a", connectors: ["GitHub"] })).toHaveLength(1);
+    expect(validate({ dir: "a", connectors: ["webhook"] })).toHaveLength(1);
+    expect(validate({ dir: "a", connectors: ["github", "github"] })).toEqual(['a: connector "github" is listed twice']);
+    expect(validate({ dir: "a", connectors: "github" })).toEqual(['a: "connectors" must be an array']);
+  });
+
+  it("prints the connectors each bot expects and never writes them to the bot folder", () => {
+    const server = fakeServer({ bots: [{ id: "id-rev", name: "Reviewer" }], automations: [] });
+    mkdirSync(path.join(server.profile, "bots", "reviewer"));
+    writeFileSync(path.join(server.profile, "bots", "reviewer", "bot.json"), JSON.stringify({ id: "id-rev" }));
+    const { code, out } = server.run();
+    expect(code).toBe(0);
+    const section = out.slice(out.indexOf("Connectors each bot expects"));
+    for (const def of definitions.values()) {
+      const services = def.connectors ?? [];
+      expect(section).toContain(`  ${def.name}: ${services.length ? services.join(", ") : "none"}\n`);
+    }
+    const written = execFileSync("grep", ["-rl", "connectors", path.join(server.profile, "bots", "reviewer")], { encoding: "utf8" }).trim().split("\n");
+    // Only the SOUL's own rule mentions connectors; definition.json is not copied.
+    expect(written.map((f) => path.relative(path.join(server.profile, "bots", "reviewer"), f))).toEqual(["SOUL.md"]);
+  });
+
+  it("refuses to run, even with --plan, when a definition names an unknown connector", () => {
+    const copy = mkdtempSync(path.join(tmpdir(), "orca-copy-"));
+    cpSync(orcaDir, path.join(copy, "orca"), { recursive: true });
+    const defFile = path.join(copy, "orca", "bots", "reviewer", "definition.json");
+    writeFileSync(defFile, JSON.stringify({ ...definitions.get("reviewer"), connectors: ["github", "jira"] }));
+    let code = 0;
+    let out = "";
+    try {
+      execFileSync("node", [path.join(copy, "orca", "scripts", "apply.mjs"), "--plan"], { encoding: "utf8", stdio: "pipe", env: { ...process.env, ORCA_BIN: "/nonexistent/orca" } });
+    } catch (err) {
+      const e = err as { status: number; stdout: string; stderr: string };
+      code = e.status;
+      out = e.stdout + e.stderr;
+    }
+    expect(code).toBe(1);
+    // ORCA_BIN does not exist, so this also shows the check runs before any orca call.
+    expect(out).toContain('Invalid bot definition: reviewer: unknown connector "jira"');
   });
 
   it("stops on an untested Orca version", () => {

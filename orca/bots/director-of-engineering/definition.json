@@ -2,5 +2,6 @@
   "name": "Director of Engineering",
   "serverFolder": "director-of-engineering",
   "agent": "claude",
-  "skills": ["ask-researcher"]
+  "skills": ["ask-researcher"],
+  "connectors": ["github"]
 }

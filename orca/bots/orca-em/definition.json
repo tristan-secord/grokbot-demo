@@ -2,5 +2,6 @@
   "name": "Orca EM",
   "serverFolder": "alerts-em",
   "agent": "claude",
-  "skills": ["ask-researcher", "project-lead", "ticket-breakdown", "ticket-dispatch"]
+  "skills": ["ask-researcher", "project-lead", "ticket-breakdown", "ticket-dispatch"],
+  "connectors": ["github", "linear"]
 }
