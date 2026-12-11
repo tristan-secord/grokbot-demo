@@ -1,0 +1,10 @@
+{"ok":true,"result":{"bot":"Developer","chats":[
+ {"id":"c1","title":"Orca EM: ENG-1 One","closed":false},
+ {"id":"c2","title":"Orca EM: ENG-2 Two","closed":false},
+ {"id":"c3","title":"Orca EM: ENG-3 Three","closed":false},
+ {"id":"c4","title":"ENG-4 Four","closed":false},
+ {"id":"c5","title":"Orca EM: ENG-5 Five","closed":false},
+ {"id":"c6","title":"Orca EM: ENG-6 Six","closed":true},
+ {"id":"c7","title":"Home Chat","closed":false,"home":true},
+ {"id":"c8","title":"Orca EM: ENG-8 Eight","closed":false}
+]}}
