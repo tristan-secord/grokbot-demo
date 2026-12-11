@@ -7,7 +7,8 @@
 // Safe to run twice: files are written only when their content differs, and
 // automations are matched by name and edited instead of created again.
 // It never creates a bot (that needs the owner to accept a card); it prints the
-// bots that still need creating by hand. It never touches bot.json, AGENTS.md,
+// bots that still need creating by hand. It never connects a connector either
+// (same reason); it prints the connectors each bot expects. It never touches bot.json, AGENTS.md,
 // CLAUDE.md, memory or any other file it does not own.
 //
 // Environment:
@@ -38,6 +39,32 @@ export function loadBots(orcaDir = ORCA_DIR) {
     });
 }
 
+/** Orca connectors a bot may list in `connectors` (`orca bot connectors --offer <service>`). */
+export const CONNECTOR_SERVICES = ["slack", "linear", "github", "google"];
+
+/** Problems with one bot definition, as messages; empty when it is valid. */
+export function validateDefinition(def) {
+  const errors = [];
+  const where = def.dir ?? def.name ?? "definition";
+  if (def.connectors === undefined) return errors;
+  if (!Array.isArray(def.connectors)) return [`${where}: "connectors" must be an array`];
+  const seen = new Set();
+  for (const service of def.connectors) {
+    if (!CONNECTOR_SERVICES.includes(service)) {
+      errors.push(`${where}: unknown connector ${JSON.stringify(service)} (known: ${CONNECTOR_SERVICES.join(", ")})`);
+    } else if (seen.has(service)) {
+      errors.push(`${where}: connector "${service}" is listed twice`);
+    }
+    seen.add(service);
+  }
+  return errors;
+}
+
+/** The connectors a bot expects; none when the field is absent. */
+export function connectorsOf(def) {
+  return def.connectors ?? [];
+}
+
 export function loadAutomations(orcaDir = ORCA_DIR) {
   const autoDir = path.join(orcaDir, "automations");
   return readdirSync(autoDir)
@@ -58,7 +85,10 @@ export function listFiles(dir, prefix = "") {
   return out;
 }
 
-/** The files apply owns for a bot: [{ src, dest }] with dest relative to the bot's server folder. */
+/**
+ * The files apply owns for a bot: [{ src, dest }] with dest relative to the bot's server folder.
+ * definition.json (and so `connectors`) stays in the repo; it is never written to the server.
+ */
 export function ownedFiles(bot, orcaDir = ORCA_DIR) {
   const files = listFiles(bot.root)
     .filter((rel) => rel !== "definition.json")
@@ -221,6 +251,12 @@ function main(argv) {
     return 2;
   }
   const profileDir = process.env.ORCA_PROFILE_DIR || "/var/lib/orca/profile";
+  const bots = loadBots();
+  const invalid = bots.flatMap(validateDefinition);
+  if (invalid.length) {
+    for (const message of invalid) console.error(`Invalid bot definition: ${message}`);
+    return 1;
+  }
   const verb = (s) => (plan ? `would ${s}` : s);
 
   const version = orca(["--version"]).trim();
@@ -230,7 +266,6 @@ function main(argv) {
     return 1;
   }
 
-  const bots = loadBots();
   const automations = loadAutomations();
   const live = orcaJson(["bot", "list"]).bots;
   console.log(`${plan ? "Plan" : "Apply"}: ${bots.length} bots, ${automations.length} automations, Orca ${version}, profile ${profileDir}`);
@@ -304,6 +339,12 @@ function main(argv) {
         failed = true;
       }
     }
+  }
+
+  console.log("\nConnectors each bot expects (this script cannot connect them; the owner presses Connect on the card the bot offers with `orca bot connectors --offer <service>`):");
+  for (const def of bots) {
+    const services = connectorsOf(def);
+    console.log(`  ${def.name}: ${services.length ? services.join(", ") : "none"}`);
   }
 
   if (missing.length) {

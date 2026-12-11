@@ -12,6 +12,9 @@
 #    folder once, so the sweep never reviews old pull requests. REVIEW_SINCE=<ISO time> overrides.
 #
 # It never touches bot files (apply.mjs owns them), MEMORY.md, chats or .state/. No secret is printed.
+# Order on a new VM (orca/README.md, Bootstrap): create the Director of Engineering by hand, run
+# node orca/scripts/apply.mjs, run this, accept the Director's Create bot cards, then run this again
+# for the Reviewer's sweep date.
 #
 # Env: SKIP_REPO=1, SKIP_LINEAR=1, SKIP_REVIEWER=1   skip a step
 #      OWNER (default orca), ORCA_PROFILE_DIR (default /var/lib/orca/profile),
@@ -86,7 +89,7 @@ if [[ "${SKIP_REVIEWER:-0}" != 1 ]]; then
     if [[ "$(jq -r '.name // "" | ascii_downcase' "$dir/bot.json" 2>/dev/null || true)" == reviewer ]]; then home="${dir%/}"; break; fi
   done
   if [[ -z "$home" ]]; then
-    echo "setup: no Reviewer bot yet; create it (see apply.mjs --plan), then run this again." >&2
+    echo "setup: no Reviewer bot yet; the Director of Engineering offers its Create bot card (orca/README.md, Bootstrap). Accept it, then run this again." >&2
   else
     conf="$home/bin/pending-prs.conf"
     if [[ -n "${REVIEW_SINCE:-}" || ! -f "$conf" ]]; then
