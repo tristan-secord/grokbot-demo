@@ -1,0 +1,16 @@
+{
+  "name": "Plan merged in grokbot-demo (ticket breakdown)",
+  "bot": "orca-em",
+  "enabled": true,
+  "trigger": "*/10 * * * *",
+  "on": [],
+  "precheck": {
+    "command": "cd {{botDir}} && bash bin/plan-changes.sh",
+    "timeoutSeconds": 60
+  },
+  "runsIn": "new",
+  "resultsTo": "chat",
+  "timezone": "UTC",
+  "missedRunGraceMinutes": 720,
+  "prompt": "The precheck (bin/plan-changes.sh) found plan files in grokbot/plans/ added or changed on main in tristan-secord/grokbot-demo since the last breakdown; its output lists them and the commit to record. A merged plan is an approved plan. For each listed plan: read it in /var/lib/orca/workspace/grokbot-demo at that commit (git -C /var/lib/orca/workspace/grokbot-demo show <commit>:<path>). If its Lead EM line names a different EM than you, create nothing for it and say so in your final message. Otherwise follow ticket-breakdown exactly: first add one item, orca bot item add --title 'Breakdown: <plan path>' --status in-progress --done-means 'Every row of the plan ticket table is a Linear ticket in Backlog.', then search Linear for tickets already carrying this plan's link and create only the rows that are missing (a changed plan must not duplicate tickets), each in Backlog, unassigned, with the Linear project the plan or grokbot/projects.md names (if it does not exist, ask your owner and create nothing for that plan). Do not dispatch; your owner moves tickets to Todo. Close the item with orca bot item done <n> when the tickets exist, or set it --status waiting with the reason. When every listed plan is handled (created, already complete, or not yours), cd to your bot folder and run bash bin/plan-changes.sh --record <the commit the precheck printed>. If a step fails, record nothing, so the next check offers the plan again. End with a final message to your owner listing, per plan, the tickets created (ids and titles), the blocker relations to add in Linear, or why none were created."
+}
