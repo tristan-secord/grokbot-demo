@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Fake curl for the offline tests. Serves fixtures by method and URL and logs each call.
+
+Logs one JSON line per call to $FAKE_CURL_LOG: method, path, query, body, auth, key_in_argv.
+auth is "ok" when an x-api-key header read from a file matches $MA_API_KEY.
+The key value itself is never logged.
+"""
+import json
+import os
+import re
+import sys
+import time
+from urllib.parse import urlsplit, parse_qs
+
+FIX = os.environ["FAKE_CURL_FIXTURES"]
+LOG = os.environ["FAKE_CURL_LOG"]
+KEY = os.environ.get("MA_API_KEY") or os.environ.get("ANTHROPIC_API_KEY") or ""
+
+args = sys.argv[1:]
+method = "GET"
+body = ""
+headers = []
+url = ""
+i = 0
+while i < len(args):
+    a = args[i]
+    if a == "-X":
+        method = args[i + 1]
+        i += 2
+        continue
+    if a in ("-d", "--data", "--data-binary"):
+        body = args[i + 1]
+        method = method if method != "GET" else "POST"
+        i += 2
+        continue
+    if a == "-H":
+        h = args[i + 1]
+        if h.startswith("@"):
+            with open(h[1:]) as f:
+                headers.extend(line.rstrip("\n") for line in f if line.strip())
+        else:
+            headers.append(h)
+        i += 2
+        continue
+    if a.startswith("http://") or a.startswith("https://"):
+        url = a
+    i += 1
+
+key_in_argv = bool(KEY) and any(KEY in a for a in args)
+auth = "missing"
+for h in headers:
+    name, _, value = h.partition(":")
+    if name.strip().lower() == "x-api-key":
+        auth = "ok" if KEY and value.strip() == KEY else "wrong"
+
+parts = urlsplit(url)
+path = parts.path
+for prefix in ("/v1",):
+    if path.startswith(prefix):
+        path = path[len(prefix):]
+query = {k: v[0] for k, v in parse_qs(parts.query).items()}
+
+with open(LOG, "a") as f:
+    f.write(json.dumps({"method": method, "path": path, "query": query, "body": body,
+                        "auth": auth, "key_in_argv": key_in_argv}) + "\n")
+
+
+def ago(m):
+    t = time.time() - 60 * int(m.group(1))
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000000Z", time.gmtime(t))
+
+
+def serve(name):
+    p = os.path.join(FIX, name)
+    if not os.path.exists(p):
+        sys.stdout.write('{"type":"error","error":{"type":"not_found_error"}}')
+        sys.stderr.write("curl: (22) The requested URL returned error: 404\n")
+        sys.exit(22)
+    with open(p) as f:
+        sys.stdout.write(re.sub(r"__MINUTES_AGO_(\d+)__", ago, f.read()))
+    sys.exit(0)
+
+
+if method == "GET" and path == "/sessions":
+    serve("sessions-%s.json" % query.get("page", "1"))
+m = re.fullmatch(r"/sessions/([A-Za-z0-9_-]+)/events", path)
+if method == "GET" and m:
+    serve("events-%s.json" % m.group(1))
+if method == "POST" and (m or re.fullmatch(r"/sessions/[A-Za-z0-9_-]+/archive", path)):
+    sys.stdout.write('{"ok":true}')
+    sys.exit(0)
+if method == "DELETE" and re.fullmatch(r"/sessions/[A-Za-z0-9_-]+", path):
+    sys.stdout.write('{"type":"session_deleted"}')
+    sys.exit(0)
+serve("__none__")

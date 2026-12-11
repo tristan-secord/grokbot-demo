@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "id": "sesn_ask",
+      "type": "session",
+      "title": "ENG-93 Pending ask",
+      "status": "idle",
+      "created_at": "__MINUTES_AGO_5__",
+      "archived_at": null
+    },
+    {
+      "id": "sesn_done",
+      "type": "session",
+      "title": "ENG-81 Terminated",
+      "status": "terminated",
+      "created_at": "__MINUTES_AGO_200__",
+      "archived_at": null
+    }
+  ],
+  "next_page": null
+}

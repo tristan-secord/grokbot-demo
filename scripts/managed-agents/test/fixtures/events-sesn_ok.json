@@ -1,0 +1,39 @@
+{
+  "data": [
+    {
+      "id": "ev_m0",
+      "type": "agent.message",
+      "content": [
+        {
+          "type": "text",
+          "text": "step 0"
+        }
+      ]
+    },
+    {
+      "id": "ev_m1",
+      "type": "agent.message",
+      "content": [
+        {
+          "type": "text",
+          "text": "step 1"
+        }
+      ]
+    },
+    {
+      "id": "ev_m2",
+      "type": "agent.message",
+      "content": [
+        {
+          "type": "text",
+          "text": "step 2"
+        }
+      ]
+    },
+    {
+      "id": "ev_idle",
+      "type": "session.status_idle"
+    }
+  ],
+  "next_page": null
+}

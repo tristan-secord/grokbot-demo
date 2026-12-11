@@ -1,0 +1,37 @@
+{
+  "data": [
+    {
+      "id": "sesn_old",
+      "type": "session",
+      "title": "ENG-90 Over time",
+      "status": "running",
+      "created_at": "__MINUTES_AGO_90__",
+      "archived_at": null
+    },
+    {
+      "id": "sesn_chatty",
+      "type": "session",
+      "title": "ENG-91 Over turns",
+      "status": "running",
+      "created_at": "__MINUTES_AGO_10__",
+      "archived_at": null
+    },
+    {
+      "id": "sesn_ok",
+      "type": "session",
+      "title": "ENG-92 Healthy",
+      "status": "idle",
+      "created_at": "__MINUTES_AGO_5__",
+      "archived_at": null
+    },
+    {
+      "id": "sesn_archived",
+      "type": "session",
+      "title": "ENG-80 Archived",
+      "status": "idle",
+      "created_at": "__MINUTES_AGO_300__",
+      "archived_at": "2026-12-10T10:00:00Z"
+    }
+  ],
+  "next_page": "page_2"
+}
