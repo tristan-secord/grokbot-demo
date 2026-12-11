@@ -18,6 +18,8 @@ orca/
   automations/<name>.json
   scripts/apply.mjs         bot files and automations
   scripts/server-setup.sh   server setup that is not bot files (repo checkout, Linear, sweep date)
+  scripts/turn-limit.sh     flags ticket chats past maxTurns with no PR (ENG-61; config/turn-limit.json)
+  config/turn-limit.json    maxTurns for turn-limit.sh
   tests/<bot>/run-tests.sh  offline tests for a bot's scripts and rules (run by npm test)
   tests/least-privilege/run-tests.sh  every bot's tool settings (ENG-67)
 ```
