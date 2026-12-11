@@ -54,13 +54,11 @@ describe("grokbot config", () => {
   it("gives every bot the required frontmatter and real skill files", () => {
     const bots = readdirSync(path.join(grokbot, "bots")).filter((name) => name.endsWith(".md")).sort();
     expect(bots).toEqual([
-      "alerts-em.md",
       "chief-of-staff.md",
-      "investigator.md",
-      "market-data-em.md",
-      "portfolio-em.md",
+      "platform-em.md",
       "qa.md",
       "reviewer.md",
+      "trading-core-em.md",
     ]);
     const skills = new Set(readdirSync(path.join(grokbot, "skills")));
     for (const file of bots) {
