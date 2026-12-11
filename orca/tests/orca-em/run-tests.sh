@@ -48,6 +48,9 @@ rm -rf "$st"; st="$(mktemp -d)"; export ALERTS_EM_STATE_DIR="$st"
 out="$(MAX_IN_FLIGHT=1 nt --claim --all | ids)"; [[ "$out" == "ENG-35" ]] && ok "MAX_IN_FLIGHT=1 caps --all at one" || bad "cap1: $out"
 out="$(MAX_IN_FLIGHT=1 nt 2>&1)"; rc=$?; [[ $rc == 1 ]] && ok "cap 1 reached after one claim" || bad "cap1 reached rc=$rc"
 rm -rf "$st"; st="$(mktemp -d)"; export ALERTS_EM_STATE_DIR="$st"
+nt --claim --all >/dev/null   # default cap: 3 in flight
+out="$(MAX_IN_FLIGHT=0 nt --project "AI Agent Harness" --claim --all 2>&1)"; rc=$?; [[ $rc == 0 && "$(ids <<<"$out")" == "ENG-31" ]] && ok "MAX_IN_FLIGHT=0 means no cap (3 already in flight, still picks)" || bad "cap0: rc=$rc out=$out"
+rm -rf "$st"; st="$(mktemp -d)"; export ALERTS_EM_STATE_DIR="$st"
 out="$(ALERTS_PROJECTS="AI Agent Harness" nt | ids)"; [[ "$out" == "ENG-31" ]] && ok "ALERTS_PROJECTS override changes the scope" || bad "override: $out"
 out="$(ALERTS_PROJECTS="Nope" nt --project "Orca Demo" --claim --all | ids)"; [[ "$out" == "ENG-35 ENG-36 ENG-37" ]] && ok "--project adds a project for one run (lead-EM mode)" || bad "--project: $out"
 rm -rf "$st"; st="$(mktemp -d)"; export ALERTS_EM_STATE_DIR="$st"
@@ -105,7 +108,7 @@ diff <(jq -S '[.permissions.deny[] | select(test("^Bash\\((gh repo|gh api|git cl
 jq -e '.permissions.deny | index("Bash(gh pr merge:*)") and index("Bash(gh pr review:*)")' "$em/.claude/settings.json" >/dev/null && ok "EM settings still deny merge and review" || bad "EM merge/review deny missing"
 ! grep -q "never check out the repository in your home\|Never start Orca workers yourself" "$em/SOUL.md" && ok "EM SOUL no longer forbids checkout and workers" || bad "old EM never-rules left"
 grep -q "Never check out the repository inside your home folder" "$em/SOUL.md" && grep -q "You may start Orca workers" "$em/SOUL.md" && ok "EM SOUL says where to check out and that it may start workers" || bad "EM SOUL checkout/worker wording missing"
-grep -q "never run \`gh pr merge\`, never approve or request changes on a pull request, never change branch protection" "$em/SOUL.md" && grep -q "Never have more than MAX_IN_FLIGHT (3) tickets in flight" "$em/SOUL.md" && grep -q "goes to the Developer bot by handoff" "$em/SOUL.md" && ok "EM SOUL keeps merge, review, branch protection, cap and handoff rules" || bad "kept EM rules changed"
+grep -q "never run \`gh pr merge\`, never approve or request changes on a pull request, never change branch protection" "$em/SOUL.md" && grep -q "No cap on tickets in flight" "$em/SOUL.md" && grep -q "goes to the Developer bot by handoff" "$em/SOUL.md" && ok "EM SOUL keeps merge, review, branch protection, cap and handoff rules" || bad "kept EM rules changed"
 
 rm -rf "$bin" "$st" "$root"
 exit $fail
